@@ -1,0 +1,9 @@
+# Render.com Blueprint: the web version as a free Docker web service.
+services:
+  - type: web
+    name: pizzadelivery
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
