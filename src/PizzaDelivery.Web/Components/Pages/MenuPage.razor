@@ -1,0 +1,112 @@
+@page "/menu"
+@inject IMenuRepository Menu
+@inject InventoryService Inventory
+
+<PageTitle>Мәзір</PageTitle>
+
+<h1>Мәзір</h1>
+
+@foreach (var category in _items.GroupBy(i => i.Category))
+{
+    <h2 class="h5 mt-3">@category.Key</h2>
+    <table class="table table-sm table-hover bg-white">
+        <thead>
+            <tr>
+                <th>Атауы</th>
+                @foreach (var size in Sizes)
+                {
+                    <th class="text-end">@size.ToKazakh()</th>
+                }
+                <th>Күйі</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in category)
+            {
+                var unavailable = _outOfStock.GetValueOrDefault(item.Id);
+                <tr class="@(item.IsAvailable && unavailable is null ? "" : "text-body-secondary")">
+                    <td>@item.Name</td>
+                    @foreach (var size in Sizes)
+                    {
+                        <td class="text-end">@(item.Prices.TryGetValue(size, out var price) ? Money(price) : "—")</td>
+                    }
+                    <td>
+                        @if (!item.IsAvailable)
+                        {
+                            <span class="badge text-bg-secondary">Стоп-лист</span>
+                        }
+                        else if (unavailable is not null)
+                        {
+                            <span class="badge text-bg-warning"
+                                  title="@string.Join("; ", unavailable.Shortages.Select(s => s.Describe()))">
+                                ⚠ Қолжетімсіз: @string.Join(", ", unavailable.Shortages.Select(s => s.Name)) жетпейді
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-success">Бар</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<div class="row g-4 mt-1">
+    <div class="col-lg-6">
+        <h2 class="h5">Қоспалар</h2>
+        <table class="table table-sm bg-white">
+            <tbody>
+                @foreach (var extra in _extras)
+                {
+                    <tr>
+                        <td>@extra.Name</td>
+                        <td class="text-end">@Money(extra.Price)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="col-lg-6">
+        <h2 class="h5">Жеткізу аймақтары</h2>
+        <table class="table table-sm bg-white">
+            <thead>
+                <tr><th>Аймақ</th><th class="text-end">Жеткізу</th><th>Тегін жеткізу</th><th class="text-end">Уақыты</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var zone in _zones)
+                {
+                    <tr>
+                        <td>@zone.Name</td>
+                        <td class="text-end">@Money(zone.Fee)</td>
+                        <td>@(zone.FreeDeliveryThreshold is { } t ? $"{Money(t)} бастап" : "жоқ")</td>
+                        <td class="text-end">~@zone.EstimatedMinutes мин</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<p class="small text-body-secondary">
+    ⚠ белгісі — қазіргі қормен позицияны тіпті кіші өлшемде де дайындау мүмкін емес.
+    Бағаларды <a href="menu/edit">өңдеу бетінде</a> өзгертуге болады.
+</p>
+
+@code {
+    private static readonly PizzaSize[] Sizes = Enum.GetValues<PizzaSize>();
+
+    private IReadOnlyList<MenuItem> _items = [];
+    private IReadOnlyList<Extra> _extras = [];
+    private IReadOnlyList<DeliveryZone> _zones = [];
+    private IReadOnlyDictionary<string, UnavailableMenuItem> _outOfStock = new Dictionary<string, UnavailableMenuItem>();
+
+    protected override void OnInitialized()
+    {
+        _items = Menu.GetMenuItems();
+        _extras = Menu.GetExtras();
+        _zones = Menu.GetZones();
+        _outOfStock = Inventory.GetUnavailableMenuItems().ToDictionary(u => u.Item.Id);
+    }
+}

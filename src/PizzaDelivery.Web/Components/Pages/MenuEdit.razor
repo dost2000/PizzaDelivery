@@ -1,0 +1,139 @@
+@page "/menu/edit"
+@inherits OperatorPage
+@inject IMenuRepository Menu
+@inject IOrderRepository Orders
+
+<PageTitle>Мәзір бағасын өңдеу</PageTitle>
+
+<h1>Мәзір бағасын өңдеу</h1>
+
+<p class="text-body-secondary">
+    Мәзірдегі баға тек <strong>жаңа</strong> тапсырыстарға әсер етеді.
+    Бұрынғы тапсырыстар бағаны snapshot ретінде сақтайды — төмендегі кестеде оны салыстыруға болады.
+</p>
+
+<Alerts Error="@ErrorMessage" Success="@SuccessMessage" />
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="item">Позиция</label>
+                <select id="item" class="form-select" @bind="_selectedId" @bind:after="LoadItem">
+                    @foreach (var item in _items)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+            </div>
+            @foreach (var size in _prices.Keys.OrderBy(s => s).ToList())
+            {
+                <div class="col-auto">
+                    <label class="form-label">@size.ToKazakh(), ₸</label>
+                    <input type="number" step="50" class="form-control price-input" @bind="_prices[size]" />
+                </div>
+            }
+            <div class="col-auto">
+                <div class="form-check mb-2">
+                    <input id="available" type="checkbox" class="form-check-input" @bind="_isAvailable" />
+                    <label class="form-check-label" for="available">Сатылымда (стоп-листте емес)</label>
+                </div>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary" @onclick="Save" disabled="@(_selected is null)">Сақтау</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_selected is not null)
+{
+    <h2 class="h5">«@_selected.Name» бар тапсырыстар</h2>
+    @if (_orderLines.Count == 0)
+    {
+        <p class="text-body-secondary">Бұл позициясы бар тапсырыс әлі жоқ. Жаңа тапсырыс жасап, содан кейін бағаны өзгертіп көріңіз.</p>
+    }
+    else
+    {
+        <table class="table table-sm bg-white">
+            <thead>
+                <tr>
+                    <th>Тапсырыс</th>
+                    <th>Күйі</th>
+                    <th>Өлшем</th>
+                    <th class="text-end">Тапсырыстағы баға (snapshot)</th>
+                    <th class="text-end">Мәзірдегі қазіргі баға</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (order, line) in _orderLines)
+                {
+                    var current = _selected.Prices.TryGetValue(line.Size, out var p) ? p : (decimal?)null;
+                    <tr>
+                        <td><a href="orders/@order.Number">@order.Number</a></td>
+                        <td><StatusBadge Status="order.Status" /></td>
+                        <td>@line.Size.ToKazakh()</td>
+                        <td class="text-end fw-semibold">@Money(line.UnitPriceSnapshot)</td>
+                        <td class="text-end @(current != line.UnitPriceSnapshot ? "text-danger" : "")">
+                            @(current is { } c ? Money(c) : "—")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="small text-body-secondary">
+            Қызыл баға — мәзір өзгерген, бірақ тапсырыстағы баға (және оның сомасы) сол күйінде қалды.
+        </p>
+    }
+}
+
+@code {
+    private IReadOnlyList<MenuItem> _items = [];
+    private string? _selectedId;
+    private MenuItem? _selected;
+    private Dictionary<PizzaSize, decimal> _prices = [];
+    private bool _isAvailable;
+    private List<(Order Order, OrderLine Line)> _orderLines = [];
+
+    protected override void OnInitialized()
+    {
+        _items = Menu.GetMenuItems();
+        _selectedId = _items.FirstOrDefault()?.Id;
+        LoadItem();
+    }
+
+    private void LoadItem()
+    {
+        _selected = _selectedId is null ? null : Menu.FindMenuItem(_selectedId);
+        _prices = _selected?.Prices.ToDictionary(p => p.Key, p => p.Value) ?? [];
+        _isAvailable = _selected?.IsAvailable ?? false;
+        _orderLines = _selected is null
+            ? []
+            : Orders.GetAll()
+                .OrderByDescending(o => o.CreatedAt)
+                .SelectMany(o => o.Lines.Where(l => l.MenuItemId == _selected.Id).Select(l => (o, l)))
+                .ToList();
+        ClearMessages();
+    }
+
+    private void Save()
+    {
+        if (_selected is not { } old)
+        {
+            return;
+        }
+
+        var saved = Run(() => Menu.SaveMenuItem(new MenuItem(
+            old.Id, old.Name, old.Category, _prices, old.AllowedExtraIds, old.Recipe, _isAvailable)));
+        if (saved)
+        {
+            _items = Menu.GetMenuItems();
+            var changes = string.Join(", ", _prices.OrderBy(p => p.Key)
+                .Where(p => old.Prices.GetValueOrDefault(p.Key) != p.Value)
+                .Select(p => $"{p.Key.ToKazakh()}: {Money(old.Prices[p.Key])} → {Money(p.Value)}"));
+            LoadItem();
+            SuccessMessage = $"«{old.Name}» сақталды. {(changes.Length > 0 ? changes + "." : "Баға өзгерген жоқ.")} " +
+                             "Ескі тапсырыстардың бағасы өзгермеді.";
+        }
+    }
+}

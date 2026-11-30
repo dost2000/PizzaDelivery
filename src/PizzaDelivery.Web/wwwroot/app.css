@@ -1,0 +1,462 @@
+/* ===== Pizza Delivery — theme on top of Bootstrap 5 ===== */
+
+:root {
+    --pz-red: #e4572e;
+    --pz-red-dark: #b83b18;
+    --pz-orange: #f3a712;
+    --pz-cream: #fff8f0;
+    --pz-ink: #2b2118;
+    --pz-radius: 1rem;
+    --pz-shadow: 0 .25rem 1rem rgba(43, 33, 24, .08);
+    --pz-shadow-hover: 0 .75rem 2rem rgba(43, 33, 24, .14);
+    --pz-ease: cubic-bezier(.2, .8, .2, 1);
+
+    --bs-primary: var(--pz-red);
+    --bs-primary-rgb: 228, 87, 46;
+    --bs-link-color: var(--pz-red-dark);
+    --bs-link-color-rgb: 184, 59, 24;
+    --bs-link-hover-color: var(--pz-red);
+    --bs-body-font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    color: var(--pz-ink);
+    background:
+        radial-gradient(circle at 100% 0, rgba(243, 167, 18, .10), transparent 30rem),
+        radial-gradient(circle at 0 100%, rgba(228, 87, 46, .08), transparent 30rem),
+        var(--pz-cream);
+    background-attachment: fixed;
+}
+
+h1 {
+    font-size: 1.7rem;
+    font-weight: 700;
+    margin-bottom: 1.1rem;
+    letter-spacing: -.01em;
+}
+
+h1:focus {
+    outline: none;
+}
+
+h2.h5 {
+    font-weight: 600;
+}
+
+/* ----- Navbar ----- */
+
+.pz-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    background: linear-gradient(100deg, #2b2118 0%, #5a2312 55%, var(--pz-red-dark) 100%);
+    box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .18);
+}
+
+.pz-navbar .navbar-brand {
+    font-weight: 700;
+    letter-spacing: .01em;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.pz-logo {
+    display: inline-block;
+    font-size: 1.5rem;
+    transition: transform .6s var(--pz-ease);
+}
+
+.navbar-brand:hover .pz-logo {
+    transform: rotate(360deg) scale(1.1);
+}
+
+.pz-navbar .nav-link {
+    position: relative;
+    border-radius: 999px;
+    padding: .4rem .9rem !important;
+    margin: .1rem .1rem;
+    color: rgba(255, 255, 255, .78);
+    transition: background-color .2s, color .2s;
+}
+
+.pz-navbar .nav-link:hover {
+    color: #fff;
+    background-color: rgba(255, 255, 255, .10);
+}
+
+.pz-navbar .nav-link.active {
+    color: var(--pz-ink);
+    background-color: #fff;
+    font-weight: 600;
+}
+
+/* ----- Page transition: every navigation fades the new page in ----- */
+
+.pz-page {
+    animation: pz-fade-up .45s var(--pz-ease) both;
+}
+
+@keyframes pz-fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes pz-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* ----- Cards ----- */
+
+.card {
+    border: 0;
+    border-radius: var(--pz-radius);
+    box-shadow: var(--pz-shadow);
+    transition: transform .25s var(--pz-ease), box-shadow .25s var(--pz-ease);
+}
+
+.card > .card-header {
+    background: transparent;
+    border-bottom: 1px solid rgba(43, 33, 24, .07);
+    font-weight: 600;
+    padding-top: .8rem;
+    padding-bottom: .6rem;
+}
+
+.card > .card-header:first-child {
+    border-radius: var(--pz-radius) var(--pz-radius) 0 0;
+}
+
+.card.pz-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--pz-shadow-hover);
+}
+
+/* Cards inside a row appear one after another */
+.row > [class*="col"] > .card {
+    animation: pz-fade-up .5s var(--pz-ease) both;
+}
+
+.row > [class*="col"]:nth-child(2) > .card { animation-delay: .06s; }
+.row > [class*="col"]:nth-child(3) > .card { animation-delay: .12s; }
+.row > [class*="col"]:nth-child(4) > .card { animation-delay: .18s; }
+
+/* ----- Home ----- */
+
+.pz-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(var(--pz-radius) * 1.4);
+    padding: 2rem 2.2rem;
+    margin-bottom: 1.5rem;
+    color: #fff;
+    background: linear-gradient(120deg, var(--pz-red) 0%, var(--pz-orange) 100%);
+    box-shadow: 0 1rem 2.5rem rgba(228, 87, 46, .30);
+    animation: pz-fade-up .5s var(--pz-ease) both;
+}
+
+.pz-hero h1 {
+    font-size: 2rem;
+    margin-bottom: .35rem;
+}
+
+.pz-hero p {
+    opacity: .9;
+    margin-bottom: 0;
+}
+
+.pz-hero-pizza {
+    position: absolute;
+    right: 1.5rem;
+    top: 50%;
+    font-size: 6.5rem;
+    line-height: 1;
+    transform: translateY(-50%);
+    filter: drop-shadow(0 .5rem 1rem rgba(0, 0, 0, .2));
+    animation: pz-spin 24s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes pz-spin {
+    from { transform: translateY(-50%) rotate(0deg); }
+    to { transform: translateY(-50%) rotate(360deg); }
+}
+
+.pz-stat {
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    background: linear-gradient(90deg, var(--pz-red), var(--pz-orange));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.pz-cta {
+    font-size: 1.15rem;
+    padding: .9rem 1.2rem;
+}
+
+/* ----- Buttons ----- */
+
+.btn {
+    border-radius: .65rem;
+    transition: transform .15s var(--pz-ease), box-shadow .2s, background-color .2s, border-color .2s, color .2s;
+}
+
+.btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px) scale(.98);
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--pz-red);
+    --bs-btn-border-color: var(--pz-red);
+    --bs-btn-hover-bg: var(--pz-red-dark);
+    --bs-btn-hover-border-color: var(--pz-red-dark);
+    --bs-btn-active-bg: var(--pz-red-dark);
+    --bs-btn-active-border-color: var(--pz-red-dark);
+    --bs-btn-disabled-bg: var(--pz-red);
+    --bs-btn-disabled-border-color: var(--pz-red);
+    box-shadow: 0 .25rem .75rem rgba(228, 87, 46, .25);
+}
+
+.btn-primary:hover {
+    box-shadow: 0 .45rem 1.1rem rgba(228, 87, 46, .35);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--pz-red);
+    --bs-btn-border-color: var(--pz-red);
+    --bs-btn-hover-bg: var(--pz-red);
+    --bs-btn-hover-border-color: var(--pz-red);
+    --bs-btn-active-bg: var(--pz-red-dark);
+    --bs-btn-active-border-color: var(--pz-red-dark);
+}
+
+.btn-success {
+    box-shadow: 0 .25rem .75rem rgba(25, 135, 84, .25);
+}
+
+/* ----- Forms ----- */
+
+.form-control,
+.form-select {
+    border-radius: .6rem;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: rgba(228, 87, 46, .6);
+    box-shadow: 0 0 0 .2rem rgba(228, 87, 46, .18);
+}
+
+.form-check-input:checked {
+    background-color: var(--pz-red);
+    border-color: var(--pz-red);
+}
+
+.qty-input {
+    width: 5.5rem;
+}
+
+.price-input {
+    width: 9rem;
+}
+
+/* ----- Tables ----- */
+
+.table {
+    --bs-table-bg: transparent;
+}
+
+.table td, .table th {
+    vertical-align: middle;
+}
+
+.table.bg-white {
+    border-radius: var(--pz-radius);
+    overflow: hidden;
+    box-shadow: var(--pz-shadow);
+}
+
+.table > thead th {
+    font-size: .8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #8a7a6c;
+    border-bottom-width: 1px;
+}
+
+.table.bg-white > thead th:first-child,
+.table.bg-white > tbody td:first-child {
+    padding-left: 1rem;
+}
+
+.table > tbody > tr {
+    transition: background-color .2s;
+    animation: pz-fade-in .4s ease both;
+}
+
+.table > tbody > tr:hover > * {
+    background-color: rgba(243, 167, 18, .07);
+}
+
+.table > tbody > tr:nth-child(2) { animation-delay: .03s; }
+.table > tbody > tr:nth-child(3) { animation-delay: .06s; }
+.table > tbody > tr:nth-child(4) { animation-delay: .09s; }
+.table > tbody > tr:nth-child(5) { animation-delay: .12s; }
+.table > tbody > tr:nth-child(n+6) { animation-delay: .15s; }
+
+.bill td {
+    padding-left: 0;
+}
+
+.bill tr.table-light > td {
+    --bs-table-bg: transparent;
+    font-size: 1.15rem;
+    color: var(--pz-red-dark);
+    border-top: 2px dashed rgba(43, 33, 24, .15);
+}
+
+/* ----- Alerts: slide in; a refusal also shakes ----- */
+
+.alert {
+    border: 0;
+    border-radius: .8rem;
+    border-left: .3rem solid currentColor;
+    box-shadow: var(--pz-shadow);
+    animation: pz-slide-in .35s var(--pz-ease) both;
+}
+
+.alert-danger {
+    animation: pz-slide-in .35s var(--pz-ease) both, pz-shake .45s .1s ease both;
+}
+
+@keyframes pz-slide-in {
+    from { opacity: 0; transform: translateY(-10px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes pz-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(2px); }
+}
+
+/* ----- Status badges; active orders get a pulsing dot ----- */
+
+.badge {
+    border-radius: 999px;
+    padding: .4em .75em;
+    font-weight: 600;
+}
+
+.pz-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    transition: transform .2s;
+}
+
+.pz-status-dot {
+    width: .5em;
+    height: .5em;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pz-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pz-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .35; transform: scale(.6); }
+}
+
+/* ----- "Соңғы өзгерістер" feed ----- */
+
+.status-feed {
+    background: rgba(255, 255, 255, .75);
+    backdrop-filter: blur(6px);
+}
+
+.status-feed .card-body {
+    max-height: 9.5rem;
+    overflow-y: auto;
+}
+
+.status-feed li {
+    padding: .15rem .4rem;
+    border-radius: .4rem;
+    animation: pz-feed-in .6s var(--pz-ease) both, pz-highlight 2.2s ease both;
+}
+
+@keyframes pz-feed-in {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes pz-highlight {
+    from { background-color: rgba(243, 167, 18, .35); }
+    to { background-color: transparent; }
+}
+
+.pz-live-dot {
+    display: inline-block;
+    width: .5rem;
+    height: .5rem;
+    margin-right: .35rem;
+    border-radius: 50%;
+    background: #2fb36d;
+    box-shadow: 0 0 0 0 rgba(47, 179, 109, .6);
+    animation: pz-ping 2s infinite;
+}
+
+@keyframes pz-ping {
+    0% { box-shadow: 0 0 0 0 rgba(47, 179, 109, .6); }
+    70% { box-shadow: 0 0 0 .45rem rgba(47, 179, 109, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(47, 179, 109, 0); }
+}
+
+/* ----- Blazor error bar ----- */
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1050;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    text-decoration: none;
+}
+
+/* ----- Respect "reduce motion" in the OS settings ----- */
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        animation-delay: 0s !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .pz-hero-pizza {
+        font-size: 4rem;
+        opacity: .5;
+    }
+}

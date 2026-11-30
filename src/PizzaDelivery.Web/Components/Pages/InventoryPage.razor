@@ -1,0 +1,120 @@
+@page "/inventory"
+@inherits OperatorPage
+@inject InventoryService Inventory
+
+<PageTitle>Ингредиент қоры</PageTitle>
+
+<h1>Ингредиент қоры</h1>
+
+<Alerts Error="@ErrorMessage" Success="@SuccessMessage" />
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <table class="table table-sm bg-white">
+            <thead>
+                <tr>
+                    <th>Ингредиент</th>
+                    <th class="text-end">Қалдық</th>
+                    <th>Бірлік</th>
+                    <th class="text-end">Брондалған</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ingredient in _inventory.Ingredients)
+                {
+                    var stock = _inventory.GetStock(ingredient.Id);
+                    var reserved = _inventory.GetReserved(ingredient.Id);
+                    <tr class="@(stock <= 0m ? "table-warning" : "")">
+                        <td>@ingredient.Name</td>
+                        <td class="text-end">@Amount(stock)</td>
+                        <td>@ingredient.Unit.ToKazakh()</td>
+                        <td class="text-end">@(reserved > 0m ? Amount(reserved) : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="small text-body-secondary">«Брондалған» — дайындалып жатқан тапсырыстар үшін қордан алынған мөлшер.</p>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Қорды толықтыру</div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label" for="ingredient">Ингредиент</label>
+                    <select id="ingredient" class="form-select" @bind="_ingredientId">
+                        @foreach (var ingredient in _inventory.Ingredients)
+                        {
+                            <option value="@ingredient.Id">
+                                @ingredient.Name — @Amount(_inventory.GetStock(ingredient.Id)) @ingredient.Unit.ToKazakh()
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="amount">Қанша қосу керек (@SelectedUnit)</label>
+                    <input id="amount" type="number" step="any" class="form-control" @bind="_amount" />
+                </div>
+                <button class="btn btn-primary" @onclick="Restock">Толықтыру</button>
+            </div>
+        </div>
+
+        @if (_unavailable.Count > 0)
+        {
+            <div class="card border-warning">
+                <div class="card-header">⚠ Қолжетімсіз позициялар</div>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var u in _unavailable)
+                    {
+                        <li class="list-group-item">
+                            <strong>@u.Item.Name</strong> (@u.CheckedSize.ToKazakh()):
+                            @string.Join(", ", u.Shortages.Select(s => s.Describe()))
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private Inventory _inventory = default!;
+    private IReadOnlyList<UnavailableMenuItem> _unavailable = [];
+    private string? _ingredientId;
+    private decimal _amount = 1000m;
+
+    private string SelectedUnit =>
+        _inventory.FindIngredient(_ingredientId ?? "") is { } i ? i.Unit.ToKazakh() : "";
+
+    protected override void OnInitialized()
+    {
+        Load();
+        _ingredientId = _inventory.Ingredients.FirstOrDefault()?.Id;
+    }
+
+    private void Load()
+    {
+        _inventory = Inventory.GetInventory();
+        _unavailable = Inventory.GetUnavailableMenuItems();
+    }
+
+    private void Restock()
+    {
+        var ingredient = _inventory.FindIngredient(_ingredientId ?? "");
+        if (ingredient is null)
+        {
+            ClearMessages();
+            ErrorMessage = "Ингредиентті таңдаңыз.";
+            return;
+        }
+
+        // The domain refuses amount ≤ 0 (ArgumentOutOfRangeException) — shown as a red alert.
+        if (Run(() => Inventory.Restock(ingredient.Id, _amount)))
+        {
+            SuccessMessage = $"{ingredient.Name}: +{Amount(_amount)} {ingredient.Unit.ToKazakh()}, " +
+                             $"қазір {Amount(_inventory.GetStock(ingredient.Id))} {ingredient.Unit.ToKazakh()}.";
+        }
+
+        Load();
+    }
+}

@@ -1,0 +1,127 @@
+@page "/queue"
+@inherits OperatorPage
+@implements IDisposable
+@inject OrderQueryService Queries
+@inject OrderStatusService Status
+@inject PricingService Pricing
+@inject StatusFeed Feed
+
+<PageTitle>Белсенді тапсырыстар</PageTitle>
+
+<h1>Белсенді тапсырыстар кезегі</h1>
+
+<Alerts Error="@ErrorMessage" Success="@SuccessMessage" />
+
+@if (_orders.Count == 0)
+{
+    <p class="text-body-secondary">Белсенді тапсырыс жоқ. <a href="new-order">Жаңа тапсырыс жасау</a></p>
+}
+else
+{
+    <div class="mb-2">
+        <label class="form-label small mb-1" for="reason">Себеп (міндетті емес, келесі ауысуға жазылады)</label>
+        <input id="reason" class="form-control form-control-sm" style="max-width: 30rem" @bind="_reason"
+               placeholder="мысалы: клиент бас тартты" />
+    </div>
+
+    <table class="table bg-white align-middle">
+        <thead>
+            <tr>
+                <th>Нөмір</th>
+                <th>Уақыт</th>
+                <th>Клиент</th>
+                <th>Аймақ</th>
+                <th class="text-end">Сома</th>
+                <th>Күйі</th>
+                <th>Келесі күй</th>
+                <th>Кез келген күйге ауыстыру</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in _orders)
+            {
+                <tr class="@(order.Number == _lastNumber && ErrorMessage is not null ? "table-danger" : "")">
+                    <td><a href="orders/@order.Number">@order.Number</a></td>
+                    <td>@order.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                    <td>@order.CustomerName</td>
+                    <td>@order.ZoneSnapshot.Name</td>
+                    <td class="text-end">@Money(Pricing.Calculate(order).Total)</td>
+                    <td><StatusBadge Status="order.Status" /></td>
+                    <td>
+                        @* Only the transitions the service allows from the current status *@
+                        @foreach (var next in Status.GetAllowedNext(order.Status))
+                        {
+                            <button class="btn btn-sm @(next == OrderStatus.Cancelled ? "btn-outline-danger" : "btn-primary") me-1 mb-1"
+                                    @onclick="() => ChangeStatus(order, next)">
+                                → @next.ToKazakh()
+                            </button>
+                        }
+                    </td>
+                    <td>
+                        @* For the defence: try any status; the service refuses forbidden transitions. *@
+                        <div class="input-group input-group-sm" style="min-width: 13rem">
+                            <select class="form-select" value="@_manualTarget.GetValueOrDefault(order.Number, OrderStatus.Delivered)"
+                                    @onchange="e => _manualTarget[order.Number] = Enum.Parse<OrderStatus>(e.Value!.ToString()!)">
+                                @foreach (var status in AllStatuses)
+                                {
+                                    <option value="@status">@status.ToKazakh()</option>
+                                }
+                            </select>
+                            <button class="btn btn-outline-dark"
+                                    @onclick="() => ChangeStatus(order, _manualTarget.GetValueOrDefault(order.Number, OrderStatus.Delivered))">
+                                Ауыстыру
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="small text-body-secondary">
+        Рұқсат етілген ауысулар: Жаңа → Дайындалуда | Жойылды, Дайындалуда → Жолда | Жойылды, Жолда → Жеткізілді.
+        «Дайындалуда» күйіне өткенде ингредиенттер қордан брондалады.
+    </p>
+}
+
+@code {
+    private static readonly OrderStatus[] AllStatuses = Enum.GetValues<OrderStatus>();
+
+    private IReadOnlyList<Order> _orders = [];
+    private readonly Dictionary<string, OrderStatus> _manualTarget = [];
+    private string _reason = "";
+    private string? _lastNumber;
+
+    protected override void OnInitialized()
+    {
+        Load();
+        Feed.Changed += OnFeedChanged; // another tab changed a status: refresh the queue
+    }
+
+    private void Load() => _orders = Queries.GetActive().OrderBy(o => o.CreatedAt).ToList();
+
+    private void ChangeStatus(Order order, OrderStatus target)
+    {
+        _lastNumber = order.Number;
+        var from = order.Status;
+        var reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim();
+        if (Run(() => Status.ChangeStatus(order, target, reason)))
+        {
+            SuccessMessage = $"{order.Number}: «{from.ToKazakh()}» → «{target.ToKazakh()}».";
+            _reason = "";
+        }
+        else
+        {
+            ErrorMessage = $"{order.Number}: {ErrorMessage}";
+        }
+
+        Load();
+    }
+
+    private void OnFeedChanged() => _ = InvokeAsync(() =>
+    {
+        Load();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Feed.Changed -= OnFeedChanged;
+}

@@ -1,0 +1,132 @@
+@page "/reports"
+@inherits OperatorPage
+@inject ReportService ReportService
+
+<PageTitle>Есептер</PageTitle>
+
+<h1>Есептер</h1>
+
+<Alerts Error="@ErrorMessage" />
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Танымал тағамдар</span>
+                <span class="d-flex align-items-center gap-1 small">
+                    Топ
+                    <input type="number" class="form-control form-control-sm qty-input" @bind="_top" @bind:after="Load" />
+                </span>
+            </div>
+            <div class="card-body">
+                @if (_popular.Count == 0)
+                {
+                    <p class="text-body-secondary mb-0">Әзірге деректер жоқ (жойылған тапсырыстар есептелмейді).</p>
+                }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>#</th><th>Тағам</th><th class="text-end">Саны</th><th class="text-end">Сома</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < _popular.Count; i++)
+                            {
+                                var row = _popular[i];
+                                <tr>
+                                    <td>@(i + 1)</td>
+                                    <td>@row.ItemName</td>
+                                    <td class="text-end">@row.TotalQuantity</td>
+                                    <td class="text-end">@Money(row.TotalAmount)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Күйлер жиынтығы</div>
+            <div class="card-body">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        @foreach (var row in _statuses)
+                        {
+                            <tr>
+                                <td><StatusBadge Status="row.Status" /></td>
+                                <td class="text-end">@row.Count</td>
+                            </tr>
+                        }
+                        <tr class="fw-bold table-light">
+                            <td>Барлығы</td>
+                            <td class="text-end">@_statuses.Sum(s => s.Count)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Жеткізілген тапсырыстар түсімі</div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-auto">
+                        <label class="form-label small mb-1" for="from">Бастап</label>
+                        <input id="from" type="date" class="form-control form-control-sm" @bind="_from" />
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small mb-1" for="to">Дейін</label>
+                        <input id="to" type="date" class="form-control form-control-sm" @bind="_to" />
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-primary" @onclick="Load">Есептеу</button>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="AllTime">Барлық уақыт</button>
+                    </div>
+                </div>
+                @if (_revenue is not null)
+                {
+                    <div class="text-body-secondary small mb-2">
+                        Кезең: @(_revenue.From?.ToString("dd.MM.yyyy") ?? "басынан") — @(_revenue.To?.ToString("dd.MM.yyyy") ?? "бүгінге дейін")
+                    </div>
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr><td>Жеткізілген тапсырыстар</td><td class="text-end">@_revenue.OrderCount</td></tr>
+                            <tr class="fw-bold"><td>Жалпы түсім</td><td class="text-end">@Money(_revenue.TotalRevenue)</td></tr>
+                            <tr><td>Орташа чек</td><td class="text-end">@Money(_revenue.AverageCheck)</td></tr>
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _top = 5;
+    private DateOnly? _from;
+    private DateOnly? _to;
+    private IReadOnlyList<PopularItemReport> _popular = [];
+    private IReadOnlyList<StatusCountReport> _statuses = [];
+    private RevenueReport? _revenue;
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        // Wrong input (top ≤ 0, from > to) is refused by the service and shown as an alert.
+        Run(() =>
+        {
+            _statuses = ReportService.GetStatusSummary();
+            _popular = ReportService.GetPopularItems(_top);
+            _revenue = ReportService.GetDeliveredRevenue(_from, _to);
+        });
+    }
+
+    private void AllTime()
+    {
+        _from = null;
+        _to = null;
+        Load();
+    }
+}

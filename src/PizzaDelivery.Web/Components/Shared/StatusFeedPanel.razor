@@ -1,0 +1,50 @@
+@* Latest StatusChanged events, shown at the top of every page and updated live. *@
+@implements IDisposable
+@inject StatusFeed Feed
+
+<div class="card status-feed mb-3">
+    <div class="card-header py-1 small fw-semibold"><span class="pz-live-dot" title="Тікелей жаңарады"></span>Соңғы өзгерістер</div>
+    <div class="card-body py-2">
+        @if (_entries.Count == 0)
+        {
+            <span class="text-body-secondary small">Бұл сеанста тапсырыс күйі әлі өзгерген жоқ.</span>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0 small">
+                @foreach (var e in _entries)
+                {
+                    @* Keyed: old entries keep their element, only a new one slides in and flashes. *@
+                    <li @key="e.Id">
+                        <span class="text-body-secondary">[@e.ChangedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
+                        <a href="orders/@e.OrderNumber">@e.OrderNumber</a>:
+                        <StatusBadge Status="e.OldStatus" /> → <StatusBadge Status="e.NewStatus" />
+                        @if (e.Reason is not null)
+                        {
+                            <span class="text-body-secondary">(@e.Reason)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<StatusFeedEntry> _entries = [];
+
+    protected override void OnInitialized()
+    {
+        _entries = Feed.Recent;
+        Feed.Changed += OnFeedChanged;
+    }
+
+    // Raised on the thread of whoever changed the status (maybe another tab): marshal to this circuit.
+    private void OnFeedChanged() => _ = InvokeAsync(() =>
+    {
+        _entries = Feed.Recent;
+        StateHasChanged();
+    });
+
+    public void Dispose() => Feed.Changed -= OnFeedChanged;
+}

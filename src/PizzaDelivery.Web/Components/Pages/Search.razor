@@ -1,0 +1,118 @@
+@page "/search"
+@inherits OperatorPage
+@inject OrderQueryService Queries
+@inject PricingService Pricing
+@inject TimeProvider Clock
+@inject NavigationManager Navigation
+
+<PageTitle>Іздеу</PageTitle>
+
+<h1>Тапсырыс іздеу</h1>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-5">
+        <div class="card h-100">
+            <div class="card-header">Нөмір бойынша</div>
+            <div class="card-body">
+                <div class="input-group">
+                    <input class="form-control" placeholder="P-20261130-0001" @bind="_number" />
+                    <button class="btn btn-primary" @onclick="FindByNumber">Табу</button>
+                </div>
+                <div class="form-text">Бас/кіші әріп маңызды емес.</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="card h-100">
+            <div class="card-header">Күн бойынша</div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="form-label small mb-1" for="from">Бастап</label>
+                        <input id="from" type="date" class="form-control" @bind="_from" />
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small mb-1" for="to">Дейін</label>
+                        <input id="to" type="date" class="form-control" @bind="_to" />
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-primary" @onclick="FindByDate">Іздеу</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<Alerts Error="@ErrorMessage" Success="@SuccessMessage" />
+
+@if (_results is not null)
+{
+    @if (_results.Count == 0)
+    {
+        <p class="text-body-secondary">Тапсырыс табылмады.</p>
+    }
+    else
+    {
+        <table class="table table-sm bg-white">
+            <thead>
+                <tr><th>Нөмір</th><th>Уақыт</th><th>Клиент</th><th>Мекенжай</th><th>Күйі</th><th class="text-end">Сома</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var order in _results)
+                {
+                    <tr>
+                        <td><a href="orders/@order.Number">@order.Number</a></td>
+                        <td>@order.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@order.CustomerName</td>
+                        <td>@order.AddressSnapshot</td>
+                        <td><StatusBadge Status="order.Status" /></td>
+                        <td class="text-end">@Money(Pricing.Calculate(order).Total)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private string _number = "";
+    private DateOnly _from;
+    private DateOnly _to;
+    private IReadOnlyList<Order>? _results;
+
+    protected override void OnInitialized()
+    {
+        _from = _to = DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+    }
+
+    private void FindByNumber()
+    {
+        ClearMessages();
+        if (string.IsNullOrWhiteSpace(_number))
+        {
+            ErrorMessage = "Тапсырыс нөмірін енгізіңіз.";
+            return;
+        }
+
+        if (Queries.FindByNumber(_number) is { } order)
+        {
+            Navigation.NavigateTo($"orders/{order.Number}");
+        }
+        else
+        {
+            _results = [];
+            ErrorMessage = $"«{_number.Trim()}» нөмірлі тапсырыс табылмады.";
+        }
+    }
+
+    private void FindByDate()
+    {
+        // The service checks the range (from ≤ to) and throws ArgumentException otherwise.
+        Run(() => _results = _from == _to ? Queries.FindByDate(_from) : Queries.FindByDateRange(_from, _to));
+        if (ErrorMessage is not null)
+        {
+            _results = null;
+        }
+    }
+}

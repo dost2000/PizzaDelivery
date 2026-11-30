@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    bUnit tests of the Blazor pages. The web app is net8.0 but runs on the newest installed runtime
+    (RollForward=LatestMajor). bUnit's net8.0 build only works on ASP.NET Core 8, so these tests are
+    compiled for the runtime the SDK brings: net10.0 with SDK 10, net8.0 with SDK 8.
+  -->
+  <PropertyGroup>
+    <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '10.0'))">net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="bunit" Version="2.15.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PizzaDelivery.Core\PizzaDelivery.Core.csproj" />
+    <ProjectReference Include="..\..\src\PizzaDelivery.Infrastructure\PizzaDelivery.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\PizzaDelivery.Web\PizzaDelivery.Web.csproj" />
+  </ItemGroup>
+
+</Project>

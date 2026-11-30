@@ -1,0 +1,21 @@
+@* Active statuses (the kitchen or courier is working on it) get a pulsing dot. *@
+<span class="badge pz-status @CssClass">
+    @if (Status is OrderStatus.Preparing or OrderStatus.OnTheWay)
+    {
+        <span class="pz-status-dot"></span>
+    }
+    @Status.ToKazakh()
+</span>
+
+@code {
+    [Parameter, EditorRequired] public OrderStatus Status { get; set; }
+
+    private string CssClass => Status switch
+    {
+        OrderStatus.New => "text-bg-primary",
+        OrderStatus.Preparing => "text-bg-warning",
+        OrderStatus.OnTheWay => "text-bg-info",
+        OrderStatus.Delivered => "text-bg-success",
+        _ => "text-bg-secondary",
+    };
+}

@@ -1,0 +1,20 @@
+@* Result of the last operator action: red = refused by the system, yellow = warning, green = done.
+   Keyed by the text, so a new message is a new element and its slide-in (and shake) animation plays again. *@
+@if (Error is not null)
+{
+    <div class="alert alert-danger" role="alert" @key="@("e:" + Error)">⛔ @Error</div>
+}
+@if (Warning is not null)
+{
+    <div class="alert alert-warning" role="alert" @key="@("w:" + Warning)">⚠ @Warning</div>
+}
+@if (Success is not null)
+{
+    <div class="alert alert-success" role="status" @key="@("s:" + Success)">✔ @Success</div>
+}
+
+@code {
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Warning { get; set; }
+    [Parameter] public string? Success { get; set; }
+}

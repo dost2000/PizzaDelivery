@@ -1,0 +1,143 @@
+@page "/orders/{Number}"
+@implements IDisposable
+@inject OrderQueryService Queries
+@inject IMenuRepository Menu
+@inject StatusFeed Feed
+
+<PageTitle>Тапсырыс @Number</PageTitle>
+
+@if (_order is null)
+{
+    <h1>Тапсырыс табылмады</h1>
+    <p>«@Number» нөмірлі тапсырыс жоқ. <a href="search">Іздеу бетіне өту</a></p>
+}
+else
+{
+    <h1>Тапсырыс @_order.Number <StatusBadge Status="_order.Status" /></h1>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header">Клиент және жеткізу</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-5">Уақыты</dt>
+                        <dd class="col-7">@_order.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</dd>
+                        <dt class="col-5">Клиент</dt>
+                        <dd class="col-7">@_order.CustomerName</dd>
+                        <dt class="col-5">Телефон</dt>
+                        <dd class="col-7">@_order.Phone</dd>
+                        <dt class="col-5">Мекенжай</dt>
+                        <dd class="col-7">@_order.AddressSnapshot</dd>
+                        <dt class="col-5">Аймақ</dt>
+                        <dd class="col-7">
+                            @_order.ZoneSnapshot.Name, @Money(_order.ZoneSnapshot.Fee)
+                            @if (_order.ZoneSnapshot.FreeDeliveryThreshold is { } t)
+                            {
+                                <span class="text-body-secondary">(@Money(t) бастап тегін)</span>
+                            }
+                        </dd>
+                        <dt class="col-5">Промокод</dt>
+                        <dd class="col-7">@(_order.AppliedDiscountCode ?? "—")</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Есепшот</div>
+                <div class="card-body">
+                    <OrderBill Order="_order" />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header">Құрамы (тапсырыс кезіндегі бағалар — snapshot)</div>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Позиция</th>
+                                <th class="text-end">Баға (snapshot)</th>
+                                <th class="text-end">Мәзірде қазір</th>
+                                <th>Қоспалар (snapshot)</th>
+                                <th class="text-end">Саны</th>
+                                <th class="text-end">Сома</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in _order.Lines)
+                            {
+                                var current = CurrentPrice(line);
+                                <tr>
+                                    <td>@line.ItemNameSnapshot (@line.Size.ToKazakh())</td>
+                                    <td class="text-end fw-semibold">@Money(line.UnitPriceSnapshot)</td>
+                                    <td class="text-end @(current is { } c && c != line.UnitPriceSnapshot ? "text-danger" : "text-body-secondary")">
+                                        @(current is { } price ? Money(price) : "—")
+                                    </td>
+                                    <td>
+                                        @if (line.Extras.Count == 0)
+                                        {
+                                            <span class="text-body-secondary">—</span>
+                                        }
+                                        @foreach (var extra in line.Extras)
+                                        {
+                                            <div>@extra.Name +@Money(extra.Price)</div>
+                                        }
+                                    </td>
+                                    <td class="text-end">@line.Quantity</td>
+                                    <td class="text-end">@Money(line.LineTotal)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="form-text">
+                        «Мәзірде қазір» бағанасы тек салыстыру үшін: мәзір бағасы өзгерсе де, тапсырыс сомасы snapshot бойынша есептеледі.
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Күй тарихы</div>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr><th>Уақыт</th><th>Күй</th><th>Себеп</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in _order.History)
+                            {
+                                <tr>
+                                    <td>@entry.ChangedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                    <td><StatusBadge Status="entry.Status" /></td>
+                                    <td>@(entry.Reason ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="mt-3"><a href="queue">← Кезекке оралу</a></p>
+}
+
+@code {
+    private Order? _order;
+
+    [Parameter] public string Number { get; set; } = "";
+
+    protected override void OnInitialized() => Feed.Changed += OnFeedChanged;
+
+    protected override void OnParametersSet() => _order = Queries.FindByNumber(Number);
+
+    private decimal? CurrentPrice(OrderLine line) =>
+        Menu.FindMenuItem(line.MenuItemId) is { } item && item.Prices.TryGetValue(line.Size, out var price) ? price : null;
+
+    // Status changed in another tab: show the new status and history entry.
+    private void OnFeedChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Feed.Changed -= OnFeedChanged;
+}

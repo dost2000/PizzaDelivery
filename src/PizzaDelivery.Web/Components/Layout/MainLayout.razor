@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<nav class="navbar navbar-expand navbar-dark pz-navbar">
+    <div class="container-xl flex-wrap">
+        <a class="navbar-brand" href=""><span class="pz-logo">🍕</span> Pizza Delivery</a>
+        <div class="navbar-nav flex-wrap">
+            <NavLink class="nav-link" href="menu" Match="NavLinkMatch.All">Мәзір</NavLink>
+            <NavLink class="nav-link" href="new-order">Жаңа тапсырыс</NavLink>
+            <NavLink class="nav-link" href="queue">Кезек</NavLink>
+            <NavLink class="nav-link" href="search">Іздеу</NavLink>
+            <NavLink class="nav-link" href="reports">Есептер</NavLink>
+            <NavLink class="nav-link" href="inventory">Қор</NavLink>
+            <NavLink class="nav-link" href="menu/edit">Бағаларды өңдеу</NavLink>
+        </div>
+    </div>
+</nav>
+
+<main class="container-xl py-4">
+    <StatusFeedPanel />
+
+    @* A new key on every navigation re-creates the wrapper, so the fade-in animation plays again. *@
+    <div class="pz-page" @key="Navigation.Uri">
+        @Body
+    </div>
+</main>
+
+<div id="blazor-error-ui" class="alert alert-danger m-0 rounded-0">
+    Күтпеген қате орын алды.
+    <a href="" class="reload alert-link">Бетті қайта жүктеу</a>
+    <a class="dismiss float-end" role="button">✕</a>
+</div>

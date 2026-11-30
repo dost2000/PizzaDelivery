@@ -1,0 +1,506 @@
+@page "/new-order"
+@inherits OperatorPage
+@inject IMenuRepository Menu
+@inject IOrderRepository Orders
+@inject CartService Cart
+@inject DiscountService Discounts
+@inject PricingService Pricing
+@inject InventoryService Inventory
+@inject OrderNumberGenerator Numbers
+@inject TimeProvider Clock
+
+<PageTitle>Жаңа тапсырыс</PageTitle>
+
+<h1>Жаңа тапсырыс @(_order is null ? "" : $"— {_order.Number}")</h1>
+
+<Alerts Error="@ErrorMessage" Warning="@WarningMessage" Success="@SuccessMessage" />
+
+@if (_confirmedNumber is not null)
+{
+    <p>
+        <a class="btn btn-outline-primary btn-sm" href="orders/@_confirmedNumber">@_confirmedNumber тапсырысын ашу</a>
+        <a class="btn btn-outline-secondary btn-sm" href="queue">Кезекке өту</a>
+    </p>
+}
+
+@if (_order is null)
+{
+    @* Step 1: customer, address, zone *@
+    <div class="card" style="max-width: 40rem">
+        <div class="card-header">Клиент және жеткізу</div>
+        <div class="card-body">
+            <div class="mb-2">
+                <label class="form-label" for="customer">Клиент аты</label>
+                <input id="customer" class="form-control" @bind="_customer" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="phone">Телефон</label>
+                <input id="phone" class="form-control" @bind="_phone" placeholder="+7 700 000 00 00" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="address">Мекенжай</label>
+                <input id="address" class="form-control" @bind="_address" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="zone">Жеткізу аймағы</label>
+                <select id="zone" class="form-select" @bind="_zoneId">
+                    @foreach (var zone in _zones)
+                    {
+                        <option value="@zone.Id">
+                            @zone.Name — @Money(zone.Fee)@(zone.FreeDeliveryThreshold is { } t ? $", {Money(t)} бастап тегін" : ""), ~@zone.EstimatedMinutes мин
+                        </option>
+                    }
+                </select>
+            </div>
+            <button class="btn btn-primary" @onclick="OpenOrder">Тапсырысты ашу</button>
+        </div>
+    </div>
+}
+else
+{
+    var order = _order;
+    <div class="row g-4">
+        @* Step 2: add a position *@
+        <div class="col-lg-5">
+            <div class="card mb-3">
+                <div class="card-header">Позиция қосу</div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label" for="item">Позиция</label>
+                        <select id="item" class="form-select" @bind="_itemId" @bind:after="OnItemChanged">
+                            @foreach (var item in _items)
+                            {
+                                <option value="@item.Id">@ItemLabel(item)</option>
+                            }
+                        </select>
+                    </div>
+                    @if (SelectedItem is { } selected)
+                    {
+                        <div class="mb-2">
+                            <label class="form-label" for="size">Өлшем</label>
+                            <select id="size" class="form-select" @bind="_size">
+                                @foreach (var price in selected.Prices.OrderBy(p => p.Key))
+                                {
+                                    <option value="@price.Key">@price.Key.ToKazakh() — @Money(price.Value)</option>
+                                }
+                            </select>
+                        </div>
+                        var allowed = AllowedExtras(selected);
+                        @if (allowed.Count > 0)
+                        {
+                            <div class="mb-2">
+                                <div class="form-label">Қоспалар</div>
+                                @foreach (var extra in allowed)
+                                {
+                                    <div class="form-check form-check-inline">
+                                        <input id="extra-@extra.Id" type="checkbox" class="form-check-input"
+                                               checked="@_extraIds.Contains(extra.Id)"
+                                               @onchange="e => ToggleExtra(extra.Id, e.Value is true)" />
+                                        <label class="form-check-label" for="extra-@extra.Id">@extra.Name (+@Money(extra.Price))</label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                    <div class="mb-3">
+                        <label class="form-label" for="qty">Саны</label>
+                        <input id="qty" type="number" class="form-control qty-input" @bind="_quantity" />
+                    </div>
+                    <button class="btn btn-primary" @onclick="AddLine">Себетке қосу</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Клиент</div>
+                <div class="card-body small">
+                    <div><strong>@order.CustomerName</strong>, @order.Phone</div>
+                    <div>@order.AddressSnapshot</div>
+                    <div class="text-body-secondary">Аймақ: @order.ZoneSnapshot.Name</div>
+                </div>
+            </div>
+        </div>
+
+        @* Step 3: cart, promo code, bill, confirm *@
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-header">Себет</div>
+                <div class="card-body">
+                    @if (order.Lines.Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">Себет бос. Сол жақтан позиция қосыңыз.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Позиция</th>
+                                    <th>Қоспалар</th>
+                                    <th>Саны</th>
+                                    <th class="text-end">Сома</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var line in order.Lines)
+                                {
+                                    var candidates = ExtraCandidates(line);
+                                    <tr>
+                                        <td>
+                                            @line.ItemNameSnapshot (@line.Size.ToKazakh())
+                                            <div class="small text-body-secondary">@Money(line.UnitPriceSnapshot)</div>
+                                        </td>
+                                        <td>
+                                            @foreach (var extra in line.Extras)
+                                            {
+                                                <span class="badge text-bg-light border me-1">
+                                                    @extra.Name +@Money(extra.Price)
+                                                    <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger text-decoration-none"
+                                                            title="Қоспаны алу" @onclick="() => RemoveExtra(line, extra)">✕</button>
+                                                </span>
+                                            }
+                                            @if (candidates.Count > 0)
+                                            {
+                                                <div class="input-group input-group-sm mt-1" style="max-width: 15rem">
+                                                    <select class="form-select" value="@_extraToAdd.GetValueOrDefault(line.Id)"
+                                                            @onchange="e => _extraToAdd[line.Id] = e.Value?.ToString()">
+                                                        <option value="">қоспа қосу…</option>
+                                                        @foreach (var extra in candidates)
+                                                        {
+                                                            <option value="@extra.Id">@extra.Name (+@Money(extra.Price))</option>
+                                                        }
+                                                    </select>
+                                                    <button class="btn btn-outline-secondary" @onclick="() => AddExtra(line)">+</button>
+                                                </div>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="input-group input-group-sm" style="width: 9rem">
+                                                <input type="number" class="form-control"
+                                                       value="@_quantityEdits.GetValueOrDefault(line.Id, line.Quantity)"
+                                                       @onchange="e => SetQuantityDraft(line, e.Value)" />
+                                                <button class="btn btn-outline-secondary" title="Санын өзгерту"
+                                                        @onclick="() => ChangeQuantity(line)">✓</button>
+                                            </div>
+                                        </td>
+                                        <td class="text-end">@Money(line.LineTotal)</td>
+                                        <td class="text-end">
+                                            <button class="btn btn-outline-danger btn-sm" @onclick="() => RemoveLine(line)">Жою</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">Промокод</div>
+                <div class="card-body">
+                    @if (order.AppliedDiscountCode is { } appliedCode)
+                    {
+                        <p class="mb-2">
+                            Қолданылған: <span class="badge text-bg-success">@appliedCode</span>
+                            <button class="btn btn-link btn-sm" @onclick="RemoveCode">алып тастау</button>
+                        </p>
+                    }
+                    <div class="input-group" style="max-width: 22rem">
+                        <input class="form-control" placeholder="мысалы, PIZZA10" @bind="_promoCode" />
+                        <button class="btn btn-outline-primary" @onclick="ApplyCode">Қолдану</button>
+                    </div>
+                    <div class="form-text">PIZZA10 — позициялар сомасы 5 000 ₸-ден асқанда 10%. Бір тапсырысқа тек бір промокод.</div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">Есепшот</div>
+                <div class="card-body">
+                    <OrderBill Order="order" />
+                </div>
+            </div>
+
+            @if (order.Lines.Count > 0 && StockShortages(order) is { Count: > 0 } shortages)
+            {
+                <div class="alert alert-warning small">
+                    ⚠ Бүкіл тапсырысқа қор жетпейді: @string.Join(", ", shortages.Select(s => s.Describe())).
+                    Тапсырысты қабылдауға болады, бірақ қор толықтырылмаса, оны дайындауға жіберу мүмкін болмайды.
+                </div>
+            }
+
+            <div class="d-flex gap-2">
+                <button class="btn btn-success" @onclick="Confirm">Растау</button>
+                <button class="btn btn-outline-secondary" @onclick="Discard">Бас тарту</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<DeliveryZone> _zones = [];
+    private IReadOnlyList<MenuItem> _items = [];
+    private IReadOnlyDictionary<string, UnavailableMenuItem> _outOfStock = new Dictionary<string, UnavailableMenuItem>();
+
+    // Customer form
+    private string _customer = "";
+    private string _phone = "";
+    private string _address = "";
+    private string? _zoneId;
+
+    // The order lives only in this page (in memory) until it is confirmed.
+    private Order? _order;
+    private string? _confirmedNumber;
+
+    // "Add position" form
+    private string? _itemId;
+    private PizzaSize _size = PizzaSize.Medium;
+    private readonly HashSet<string> _extraIds = [];
+    private int _quantity = 1;
+
+    // Per-line edits in the cart
+    private readonly Dictionary<Guid, int> _quantityEdits = [];
+    private readonly Dictionary<Guid, string?> _extraToAdd = [];
+
+    private string _promoCode = "";
+
+    private MenuItem? SelectedItem => _items.FirstOrDefault(i => i.Id == _itemId);
+
+    protected override void OnInitialized()
+    {
+        _zones = Menu.GetZones();
+        _zoneId = _zones.FirstOrDefault()?.Id;
+        LoadMenu();
+    }
+
+    private void LoadMenu()
+    {
+        _items = Menu.GetMenuItems();
+        _outOfStock = Inventory.GetUnavailableMenuItems().ToDictionary(u => u.Item.Id);
+        _itemId ??= _items.FirstOrDefault()?.Id;
+        OnItemChanged();
+    }
+
+    private string ItemLabel(MenuItem item) =>
+        !item.IsAvailable ? $"{item.Name} [стоп-лист]"
+        : _outOfStock.TryGetValue(item.Id, out var u) ? $"{item.Name}  ⚠ Қолжетімсіз: {string.Join(", ", u.Shortages.Select(s => s.Name))} жетпейді"
+        : $"{item.Name} ({item.Category})";
+
+    private void OnItemChanged()
+    {
+        _extraIds.Clear();
+        if (SelectedItem is { } item && !item.HasSize(_size))
+        {
+            _size = item.Prices.Keys.Min();
+        }
+    }
+
+    private void ToggleExtra(string extraId, bool selected)
+    {
+        if (selected)
+        {
+            _extraIds.Add(extraId);
+        }
+        else
+        {
+            _extraIds.Remove(extraId);
+        }
+    }
+
+    private List<Extra> AllowedExtras(MenuItem item) =>
+        item.AllowedExtraIds.Select(Menu.FindExtra).OfType<Extra>().ToList();
+
+    private List<Extra> ExtraCandidates(OrderLine line) =>
+        Menu.FindMenuItem(line.MenuItemId) is { } item
+            ? AllowedExtras(item).Where(e => !line.HasExtra(e.Id)).ToList()
+            : [];
+
+    private IReadOnlyList<IngredientShortage> StockShortages(Order order) => Inventory.CheckAvailability(order);
+
+    private void OpenOrder()
+    {
+        _confirmedNumber = null;
+        Run(() =>
+        {
+            var zone = Menu.FindZone(_zoneId ?? "") ?? throw new InvalidOperationException("Жеткізу аймағын таңдаңыз.");
+            _order = new Order(Numbers.Next(), Clock.GetUtcNow(), _customer, _phone, _address, ZoneSnapshot.From(zone));
+            SuccessMessage = $"{_order.Number} тапсырысы ашылды. Позицияларды қосыңыз.";
+        });
+    }
+
+    private void AddLine()
+    {
+        if (_order is not { } order)
+        {
+            return;
+        }
+
+        Run(() =>
+        {
+            var item = SelectedItem ?? throw new InvalidOperationException("Позицияны таңдаңыз.");
+            var extras = AllowedExtras(item).Where(e => _extraIds.Contains(e.Id)).ToList();
+
+            // The service validates everything: stop-list, size, extras, quantity > 0.
+            var line = Cart.CreateLine(item, _size, extras, _quantity);
+            var shortages = Inventory.CheckAvailability(item, _size, extras, _quantity);
+            order.AddLine(line);
+
+            SuccessMessage = $"{line.ItemNameSnapshot} ({line.Size.ToKazakh()}) × {line.Quantity} қосылды.";
+            if (shortages.Count > 0)
+            {
+                WarningMessage = $"Қойма жеткіліксіз: {string.Join(", ", shortages.Select(s => s.Describe()))}. " +
+                                 "Қор толықтырылмаса, тапсырысты дайындауға жіберу мүмкін болмайды.";
+            }
+        });
+    }
+
+    private void SetQuantityDraft(OrderLine line, object? value)
+    {
+        if (int.TryParse(value?.ToString(), out var quantity))
+        {
+            _quantityEdits[line.Id] = quantity;
+        }
+    }
+
+    private void ChangeQuantity(OrderLine line)
+    {
+        if (_order is not { } order)
+        {
+            return;
+        }
+
+        var quantity = _quantityEdits.GetValueOrDefault(line.Id, line.Quantity);
+        if (Run(() => order.ChangeLineQuantity(line.Id, quantity), $"{line.ItemNameSnapshot}: саны {quantity}."))
+        {
+            _quantityEdits.Remove(line.Id);
+        }
+    }
+
+    private void AddExtra(OrderLine line)
+    {
+        if (_order is not { } order || _extraToAdd.GetValueOrDefault(line.Id) is not { Length: > 0 } extraId)
+        {
+            return;
+        }
+
+        Run(() =>
+        {
+            var item = Menu.FindMenuItem(line.MenuItemId)
+                       ?? throw new InvalidOperationException("Бұл позиция мәзірде енді жоқ, оған қоспа қосу мүмкін емес.");
+            var extra = Menu.FindExtra(extraId) ?? throw new InvalidOperationException("Қоспа табылмады.");
+
+            // Existing extras keep their snapshots; only the new one is checked and copied from the menu.
+            var added = Cart.CreateExtraSnapshots(item, [extra]);
+            order.ChangeLineExtras(line.Id, line.Extras.Concat(added).ToList());
+            _extraToAdd.Remove(line.Id);
+            SuccessMessage = $"«{extra.Name}» қосылды.";
+        });
+    }
+
+    private void RemoveExtra(OrderLine line, ExtraSnapshot extra)
+    {
+        if (_order is { } order)
+        {
+            Run(() => order.ChangeLineExtras(line.Id, line.Extras.Where(e => e.ExtraId != extra.ExtraId).ToList()),
+                $"«{extra.Name}» алынды.");
+        }
+    }
+
+    private void RemoveLine(OrderLine line)
+    {
+        if (_order is { } order)
+        {
+            Run(() => order.RemoveLine(line.Id), $"«{line.ItemNameSnapshot}» себеттен жойылды.");
+            _quantityEdits.Remove(line.Id);
+        }
+    }
+
+    private void ApplyCode()
+    {
+        if (_order is not { } order)
+        {
+            return;
+        }
+
+        if (Run(() => Discounts.ApplyCode(order, _promoCode)))
+        {
+            SuccessMessage = $"«{order.AppliedDiscountCode}» қолданылды: −{Money(Pricing.Calculate(order).Discount)}.";
+            _promoCode = "";
+        }
+    }
+
+    private void RemoveCode()
+    {
+        if (_order is { } order)
+        {
+            Run(() => Discounts.RemoveCode(order), "Промокод алынды.");
+        }
+    }
+
+    private void Confirm()
+    {
+        if (_order is not { } draft)
+        {
+            return;
+        }
+
+        var saved = draft;
+        var confirmed = Run(() =>
+        {
+            draft.EnsureCanBeConfirmed();
+
+            // Another tab may have confirmed an order with the same number meanwhile.
+            saved = Orders.GetByNumber(draft.Number) is null ? draft : Renumber(draft);
+            Orders.Add(saved);
+        });
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var shortages = Inventory.CheckAvailability(saved);
+        _confirmedNumber = saved.Number;
+        _order = null;
+        _quantityEdits.Clear();
+        _extraToAdd.Clear();
+        _customer = _phone = _address = _promoCode = "";
+        _quantity = 1;
+        LoadMenu();
+
+        SuccessMessage = $"{saved.Number} тапсырысы қабылданып, кезекке қойылды. Сомасы: {Money(Pricing.Calculate(saved).Total)}.";
+        if (shortages.Count > 0)
+        {
+            WarningMessage = $"Қор жетпейді: {string.Join(", ", shortages.Select(s => s.Describe()))}. " +
+                             "Дайындауға жібермес бұрын қорды толықтырыңыз.";
+        }
+    }
+
+    /// <summary>Same contents and snapshots under a fresh number.</summary>
+    private Order Renumber(Order draft)
+    {
+        var copy = new Order(Numbers.Next(), draft.CreatedAt, draft.CustomerName, draft.Phone, draft.AddressSnapshot,
+            draft.ZoneSnapshot);
+        foreach (var line in draft.Lines)
+        {
+            copy.AddLine(OrderLine.Restore(line.Id, line.MenuItemId, line.ItemNameSnapshot, line.Size,
+                line.UnitPriceSnapshot, line.Extras, line.Quantity));
+        }
+
+        if (draft.AppliedDiscountCode is { } code)
+        {
+            Discounts.ApplyCode(copy, code);
+        }
+
+        return copy;
+    }
+
+    private void Discard()
+    {
+        var number = _order?.Number;
+        _order = null;
+        _quantityEdits.Clear();
+        _extraToAdd.Clear();
+        ClearMessages();
+        SuccessMessage = $"{number} тапсырысынан бас тартылды, ол сақталмады.";
+    }
+}

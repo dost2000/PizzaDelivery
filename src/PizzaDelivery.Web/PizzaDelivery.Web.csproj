@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Blazor Web App, Interactive Server. TargetFramework, Nullable etc. come from Directory.Build.props. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\PizzaDelivery.Core\PizzaDelivery.Core.csproj" />
+    <ProjectReference Include="..\PizzaDelivery.Infrastructure\PizzaDelivery.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!--
+    On ASP.NET Core 8 the Blazor script (_framework/blazor.web.js) is built into the framework.
+    Since ASP.NET Core 9 it ships as a static web asset package instead. When this net8.0 app is built
+    with a newer SDK, it runs on that newer runtime (RollForward=LatestMajor in Directory.Build.props),
+    so the matching script package must be added explicitly, as the SDK does for its own target framework.
+  -->
+  <ItemGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '9.0'))">
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="$(BundledNETCoreAppPackageVersion)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,42 @@
+@* Price breakdown: Total = max(0, Subtotal − Discount) + DeliveryFee. Recalculated on every render. *@
+@inject PricingService Pricing
+
+<table class="table table-sm bill mb-0">
+    <tbody>
+        <tr>
+            <td>Позициялар сомасы</td>
+            <td class="text-end">@Money(_price.Subtotal)</td>
+        </tr>
+        @if (Order.AppliedDiscountCode is { } discountCode)
+        {
+            <tr>
+                <td>Жеңілдік (@discountCode)</td>
+                <td class="text-end text-success">
+                    @(_price.Discount > 0 ? "−" + Money(_price.Discount) : "0 ₸ (шарт орындалмады)")
+                </td>
+            </tr>
+        }
+        <tr>
+            <td>
+                Жеткізу (@Order.ZoneSnapshot.Name)
+                @if (Order.ZoneSnapshot.FreeDeliveryThreshold is { } threshold)
+                {
+                    <div class="small text-body-secondary">@Money(threshold) бастап тегін</div>
+                }
+            </td>
+            <td class="text-end">@(_price.DeliveryFee == 0m && Order.Lines.Count > 0 ? "тегін" : Money(_price.DeliveryFee))</td>
+        </tr>
+        <tr class="fw-bold table-light">
+            <td>БАРЛЫҒЫ</td>
+            <td class="text-end">@Money(_price.Total)</td>
+        </tr>
+    </tbody>
+</table>
+
+@code {
+    private OrderPriceBreakdown _price = new(0m, 0m, 0m, 0m);
+
+    [Parameter, EditorRequired] public Order Order { get; set; } = default!;
+
+    protected override void OnParametersSet() => _price = Pricing.Calculate(Order);
+}

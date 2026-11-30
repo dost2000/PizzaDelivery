@@ -1,0 +1,56 @@
+@page "/"
+@inject OrderQueryService Queries
+@inject InventoryService Inventory
+@inject PizzaDeliveryOptions Options
+
+<PageTitle>Pizza Delivery — оператор</PageTitle>
+
+<section class="pz-hero">
+    <h1>Сәлем, оператор!</h1>
+    <p>Тапсырыс қабылдау, кезек, қор және есептер — бәрі бір жерде.</p>
+    <span class="pz-hero-pizza" aria-hidden="true">🍕</span>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card pz-hover h-100">
+            <div class="card-body">
+                <div class="text-body-secondary small">Белсенді тапсырыстар</div>
+                <div class="pz-stat">@_activeCount</div>
+                <a href="queue" class="stretched-link">Кезекке өту →</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card pz-hover h-100">
+            <div class="card-body">
+                <div class="text-body-secondary small">Қор жетпейтін позициялар</div>
+                <div class="pz-stat">@_unavailableCount</div>
+                <a href="inventory" class="stretched-link">Қорды көру →</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card pz-hover h-100">
+            <div class="card-body d-flex flex-column justify-content-center">
+                <a href="new-order" class="btn btn-primary pz-cta">+ Жаңа тапсырыс</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="text-body-secondary small mb-0">
+    Деректер папкасы: <code>@Options.DataPath</code>.
+    Консольдік қосымша да осы файлдарды қолданады, сондықтан екеуін бір уақытта іске қоспаңыз.
+</p>
+
+@code {
+    private int _activeCount;
+    private int _unavailableCount;
+
+    protected override void OnInitialized()
+    {
+        _activeCount = Queries.GetActive().Count;
+        _unavailableCount = Inventory.GetUnavailableMenuItems().Count;
+    }
+}
