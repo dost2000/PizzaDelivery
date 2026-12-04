@@ -1,3 +1,4 @@
+using PizzaDelivery.Infrastructure;
 using PizzaDelivery.Infrastructure.Persistence;
 using PizzaDelivery.Core.Domain;
 using PizzaDelivery.Core.Exceptions;
@@ -42,17 +43,17 @@ internal sealed class DemoScenario
         var pepperoni = Require(s.Menu.FindMenuItem("pepperoni"), "Пепперони");
         var margherita = Require(s.Menu.FindMenuItem("margherita"), "Маргарита");
         var cheese = Require(s.Menu.FindExtra("extra-cheese"), "Қосымша ірімшік");
-        var zone = Require(s.Menu.FindZone("center"), "Орталық аймақ");
+        var delivery = s.Delivery.Quote(AlmatyDistricts.Find("almaly")!.Center);
 
         // а) Build the order
         Step("а", "Тапсырыс жинау: Үлкен Пепперони + қосымша ірімшік ×2, Орта Маргарита ×1");
         var order = new Order(
             s.Numbers.Next(), s.Clock.GetUtcNow(), "Демо клиент", "+77000000000", "Абай даңғылы, 1",
-            ZoneSnapshot.From(zone));
+            delivery.ToSnapshot());
         var pepperoniLine = s.Cart.CreateLine(pepperoni, PizzaSize.Large, [cheese], 2);
         order.AddLine(pepperoniLine);
         order.AddLine(s.Cart.CreateLine(margherita, PizzaSize.Medium, [], 1));
-        Console.WriteLine($"  Тапсырыс {order.Number}, аймақ: {zone.Name}");
+        Console.WriteLine($"  Тапсырыс {order.Number}, Алмалы ауданы → {MenuView.Describe(delivery)}");
         OrderPrinter.PrintCart(order);
         Pause();
 

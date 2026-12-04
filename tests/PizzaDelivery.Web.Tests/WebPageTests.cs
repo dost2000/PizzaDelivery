@@ -24,6 +24,7 @@ public sealed class WebPageTests : IDisposable
 
     public WebPageTests()
     {
+        _ctx.JSInterop.Mode = JSRuntimeMode.Loose; // the Leaflet map is drawn by JS; tests only check the markup
         _ctx.Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
         _ctx.Services.AddPizzaDelivery(_dir.Path);
         _ctx.Services.AddSingleton<StatusFeed>();
@@ -43,7 +44,7 @@ public sealed class WebPageTests : IDisposable
     {
         var menu = Get<IMenuRepository>();
         var order = new Order(Get<OrderNumberGenerator>().Next(), Now, "Айгерім", "+77001234567", "Абай даңғылы, 1",
-            ZoneSnapshot.From(menu.GetZones()[0]));
+            Get<DeliveryService>().Quote(AlmatyDistricts.All[0].Center).ToSnapshot());
         order.AddLine(Get<CartService>().CreateLine(menu.FindMenuItem("margherita")!, size, [], quantity));
         Get<IOrderRepository>().Add(order);
         return order;
@@ -214,9 +215,82 @@ public sealed class WebPageTests : IDisposable
 
         var cut = _ctx.Render<MenuPage>();
 
-        var row = cut.FindAll("tbody tr").First(r => r.TextContent.Contains("Маргарита"));
-        Assert.Contains("⚠ Қолжетімсіз:", row.TextContent);
-        Assert.Contains("жетпейді", row.TextContent);
+        var card = cut.Find(".pz-pizza-card[data-item=margherita]");
+        Assert.Contains("⚠ Қолжетімсіз:", card.TextContent);
+        Assert.Contains("жетпейді", card.TextContent);
+    }
+
+    [Fact]
+    public void MenuPage_ShowsPhotoAndWeightOfEverySize()
+    {
+        var cut = _ctx.Render<MenuPage>();
+
+        var card = cut.Find(".pz-pizza-card[data-item=margherita]");
+        Assert.Equal("images/pizzas/margherita.jpg", card.QuerySelector("img")!.GetAttribute("src"));
+        var sizes = card.QuerySelectorAll(".pz-sizes tr").Select(r => r.TextContent).ToList();
+        Assert.Equal(3, sizes.Count);
+        Assert.Contains("340 г", sizes[0]); // Small: 480 g × 0.7
+        Assert.Contains("480 г", sizes[1]);
+        Assert.Contains("670 г", sizes[2]);
+        Assert.Equal(5, cut.FindAll(".pz-pizza-card img").Count(i => i.GetAttribute("src")!.EndsWith(".jpg")));
+    }
+
+    [Fact]
+    public void NewOrder_ClickOnMap_ChoosesNearestBranch()
+    {
+        var cut = _ctx.Render<NewOrder>();
+
+        ClickMap(cut, 43.2300m, 76.8450m); // west of the city, next to Sairan
+
+        var quote = cut.Find("#delivery-quote").TextContent;
+        Assert.Contains("Сайран филиалы", quote);
+        Assert.Contains("км", quote);
+        Assert.Contains("мин", quote);
+    }
+
+    [Fact]
+    public void NewOrder_PointOutsideAlmaty_IsRefused_AndOrderCannotBeOpened()
+    {
+        var cut = _ctx.Render<NewOrder>();
+
+        ClickMap(cut, 43.8800m, 77.0700m); // Kapchagay, ~80 km away
+
+        Assert.Contains("жеткізу аймағынан тыс", cut.Find(".alert-danger").TextContent);
+        Assert.True(Button(cut, "Тапсырысты ашу").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void ConfirmedOrder_KeepsRoute_AndShowsItOnOrderPage()
+    {
+        var order = SeedOrder();
+        var route = order.ZoneSnapshot.Route!;
+
+        var cut = _ctx.Render<OrderDetails>(p => p.Add(x => x.Number, order.Number));
+
+        Assert.Contains(order.ZoneSnapshot.Name, cut.Markup);
+        Assert.Contains(route.BranchAddress, cut.Markup);
+        Assert.Contains($"~{route.EstimatedMinutes} мин", cut.Markup);
+        Assert.Contains("Жеткізу маршруты", cut.Markup);
+    }
+
+    [Fact]
+    public void DeliveryPage_ShowsActiveOrdersPerBranch_AndPricesAnyPoint()
+    {
+        var order = SeedOrder();
+        var cut = _ctx.Render<DeliveryPage>();
+
+        Assert.Contains(order.Number, cut.Markup);
+        Assert.Equal(4, cut.FindAll(".col-md-6.col-xl-3").Count); // one card per branch
+
+        ClickMap(cut, 43.2350m, 76.9600m); // next to Dostyk
+        Assert.Contains("Достық филиалы", cut.Find("#probe-result").TextContent);
+    }
+
+    private static void ClickMap<T>(IRenderedComponent<T> cut, decimal latitude, decimal longitude)
+        where T : class, Microsoft.AspNetCore.Components.IComponent
+    {
+        var map = cut.FindComponent<DeliveryMap>();
+        cut.InvokeAsync(() => map.Instance.OnMapClicked(latitude, longitude)).GetAwaiter().GetResult();
     }
 
     private IRenderedComponent<NewOrder> OpenNewOrder()

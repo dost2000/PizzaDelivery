@@ -1,0 +1,99 @@
+@* Leaflet map of Almaty: branches, the delivery point, routes and extra points (e.g. active orders).
+   With Selectable=true a click on the map reports the point through OnPointSelected. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div @ref="_element" class="pz-map" style="height: @Height"></div>
+
+@code {
+    private ElementReference _element;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<DeliveryMap>? _self;
+    private bool _ready;
+
+    [Parameter] public IReadOnlyList<Branch> Branches { get; set; } = [];
+    [Parameter] public string? ActiveBranchId { get; set; }
+    [Parameter] public GeoPoint? Destination { get; set; }
+    [Parameter] public IReadOnlyList<DeliveryRoute> Routes { get; set; } = [];
+    [Parameter] public IReadOnlyList<MapPoint> Points { get; set; } = [];
+    [Parameter] public bool Selectable { get; set; }
+    [Parameter] public EventCallback<GeoPoint> OnPointSelected { get; set; }
+    [Parameter] public string Height { get; set; } = "360px";
+
+    /// <summary>Re-fit the view on the next update (e.g. after a district was chosen).</summary>
+    [Parameter] public bool Refit { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/deliveryMap.js");
+                if (_module is null)
+                {
+                    return; // tests without a browser
+                }
+
+                _self = DotNetObjectReference.Create(this);
+                await _module.InvokeVoidAsync("init", _element, BuildOptions(), _self);
+                _ready = true;
+            }
+            else if (_ready && _module is not null)
+            {
+                await _module.InvokeVoidAsync("update", _element, BuildOptions());
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser tab was closed while drawing.
+        }
+    }
+
+    [JSInvokable]
+    public Task OnMapClicked(decimal latitude, decimal longitude) =>
+        OnPointSelected.InvokeAsync(new GeoPoint(Math.Round(latitude, 6), Math.Round(longitude, 6)));
+
+    private object BuildOptions() => new
+    {
+        center = new { lat = AlmatyDistricts.CityCenter.Latitude, lng = AlmatyDistricts.CityCenter.Longitude },
+        zoom = 12,
+        selectable = Selectable,
+        refit = Refit,
+        activeBranchId = ActiveBranchId,
+        branches = Branches.Select(b => new
+        {
+            id = b.Id, name = b.Name, address = b.Address, lat = b.Location.Latitude, lng = b.Location.Longitude,
+        }),
+        destination = Destination is { } d ? new { lat = d.Latitude, lng = d.Longitude } : null,
+        routes = Routes.Select(r => new
+        {
+            fromLat = r.From.Latitude, fromLng = r.From.Longitude, toLat = r.To.Latitude, toLng = r.To.Longitude,
+        }),
+        points = Points.Select(p => new
+        {
+            lat = p.Location.Latitude, lng = p.Location.Longitude, label = p.Label, emoji = p.Emoji, link = p.Link,
+        }),
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                if (_ready)
+                {
+                    await _module.InvokeVoidAsync("dispose", _element);
+                }
+
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        _self?.Dispose();
+    }
+}

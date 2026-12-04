@@ -22,7 +22,7 @@
 
 ```powershell
 dotnet build                                   # жинау
-dotnet test                                    # тесттер (163 + 10 веб тест)
+dotnet test                                    # тесттер (184 + 15 веб тест)
 
 dotnet run --project src/PizzaDelivery.App     # консольдік нұсқа
 dotnet run --project src/PizzaDelivery.Web     # веб нұсқа → http://localhost:5080
@@ -42,7 +42,7 @@ dotnet run --project src/PizzaDelivery.Web     # веб нұсқа → http://lo
 
 | Файл | Мазмұны | Жоқ болса |
 |---|---|---|
-| `data/menu.json` | пиццалар (3 өлшем), қоспалар, жеткізу аймақтары | бастапқы мәзір жасалады: 5 пицца, 6 қоспа, 3 аймақ |
+| `data/menu.json` | пиццалар (3 өлшем), қоспалар, Алматыдағы филиалдар | бастапқы мәзір жасалады: 5 пицца, 6 қоспа, 4 филиал |
 | `data/inventory.json` | ингредиент қалдығы және брондаулар | бастапқы қор жасалады: 18 ингредиент |
 | `data/orders.json` | тапсырыстар, күй тарихы | бірінші тапсырыс расталғанда пайда болады |
 
@@ -61,10 +61,11 @@ Blazor Web App (.NET 8, Interactive Server, Bootstrap). Әр беттің жоғ
 
 | Бет | Не істейді |
 |---|---|
-| `/menu` | мәзір, өлшемдер мен бағалар; қор жетпейтін позицияда «⚠ Қолжетімсіз: … жетпейді», стоп-лист |
-| `/new-order` | клиент, мекенжай, аймақ → позиция + өлшем + қоспалар + саны → себет (санды өзгерту, қоспа қосу/алу, жою) → промокод → есепшот → растау |
+| `/menu` | әр пиццаның фотосы, өлшемдері, бағасы мен салмағы (г); қор жетпейтін позицияда «⚠ Қолжетімсіз: … жетпейді», стоп-лист; филиалдар картасы |
+| `/new-order` | клиент, мекенжай, жеткізу нүктесі (аудан немесе картадан басу → ең жақын филиал, км, баға, уақыт) → позиция + өлшем + қоспалар + саны → себет (санды өзгерту, қоспа қосу/алу, жою) → промокод → есепшот → растау |
 | `/queue` | белсенді тапсырыстар; тек рұқсат етілген келесі күй батырмалары; қорғау үшін «Кез келген күйге ауыстыру» dropdown-ы (рұқсатсыз ауысу → қызыл alert) |
-| `/orders/{number}` | құрамы, snapshot бағалары (қазіргі мәзір бағасымен салыстыру), мекенжай, күй тарихы |
+| `/orders/{number}` | құрамы, snapshot бағалары (қазіргі мәзір бағасымен салыстыру), мекенжай, филиал мен маршрут картасы, күй тарихы |
+| `/delivery` | жеткізу қызметі: Алматы картасында филиалдар мен белсенді тапсырыстар, жолдағы курьерлердің маршруты, филиалдар жүктемесі, кез келген нүктеге жеткізу бағасын есептеу |
 | `/search` | нөмір және күн (аралық) бойынша іздеу |
 | `/reports` | танымал тағамдар, жеткізілген тапсырыстар түсімі, күйлер жиынтығы |
 | `/inventory` | ингредиент қоры, брондалған мөлшер, толықтыру |
@@ -121,7 +122,8 @@ flowchart LR
 Негізгі шешімдер:
 
 - **Snapshot.** `OrderLine` мәзірге сілтеме сақтамайды: атауды, өлшемді, бағаны және қоспаларды
-  тапсырыс жасалған сәттегі күйінде көшіріп алады. `Order` аймақты да `ZoneSnapshot` ретінде сақтайды.
+  тапсырыс жасалған сәттегі күйінде көшіріп алады. `Order` жеткізу шарттарын да (филиал, баға, маршрут)
+  `ZoneSnapshot` ретінде сақтайды: тариф кейін өзгерсе де, ескі тапсырыс өзгермейді.
 - **Композиция.** `Order` — агрегат түбірі. Позицияны тек `Order` әдістері арқылы өзгертуге болады;
   `OrderLine`-дың өзгерту әдістері `internal`.
 - **Күйді тек `OrderStatusService` өзгертеді.** `Order.Status` — `private set`, `Order.SetStatus` — `internal`.
@@ -145,7 +147,12 @@ flowchart LR
 | Бір тапсырысқа тек бір промокод → `DiscountException` | `Order`, `DiscountService` | `PricingServiceTests` |
 | PIZZA10: Subtotal ≥ 5000 болса, позицияларға 10% | `Percent10Rule` | `PricingServiceTests` |
 | Жеңілдік ешқашан Subtotal-дан аспайды, теріс болмайды | `PricingService` | `PricingServiceTests` |
-| DeliveryFee = Subtotal ≥ аймақ шегі ? 0 : аймақ ақысы | `ZoneSnapshot` | `PricingServiceTests`, `MenuModelTests` |
+| Жеткізуді клиент нүктесіне **ең жақын филиал** орындайды (Алматыда 4 филиал) | `DeliveryService` | `DeliveryServiceTests` |
+| Қашықтық = түзу сызық × 1,3; жеткізу = 500 ₸ + 150 ₸/км, 50 ₸-ге дейін жоғары дөңгелектеледі; 10 000 ₸ бастап тегін | `DeliveryTariff` | `DeliveryServiceTests` |
+| Уақыт = 20 мин дайындау + курьер (25 км/сағ), 5 минутқа дейін жоғары дөңгелектеледі | `DeliveryTariff` | `DeliveryServiceTests` |
+| 15 км-ден алыс мекенжайға жеткізілмейді → `DeliveryOutOfRangeException` | `DeliveryService` | `DeliveryServiceTests`, `WebPageTests` |
+| DeliveryFee = Subtotal ≥ тегін жеткізу шегі ? 0 : жеткізу ақысы | `ZoneSnapshot` | `PricingServiceTests`, `MenuModelTests`, `DeliveryServiceTests` |
+| Пицца салмағы = рецепт (г, Орта) × өлшем коэффициенті, 10 г-ға дөңгелектеледі | `MenuItem.GetWeightGrams` | `MenuModelTests` |
 | Total = max(0, Subtotal − Discount) + DeliveryFee; дөңгелектеу `AwayFromZero`, бүтін теңгеге | `PricingService` | `PricingServiceTests` |
 | Бос тапсырысты растауға болмайды → `EmptyOrderException` | `Order.EnsureCanBeConfirmed` | `PricingServiceTests`, `OrderStatusServiceTests` |
 | Күй ауысулары тек кесте бойынша → `InvalidStatusTransitionException` | `OrderStatusService` | `OrderStatusServiceTests` |
@@ -208,3 +215,9 @@ stateDiagram-v2
 | xUnit: `[Fact]`, `[Theory]`/`[InlineData]`, builder, fake `TimeProvider` | [tests/PizzaDelivery.Tests/](tests/PizzaDelivery.Tests/), [TestData.cs](tests/PizzaDelivery.Tests/TestData.cs) |
 | bUnit: Blazor беттерін тестілеу (батырма басу, alert тексеру) | [WebPageTests.cs](tests/PizzaDelivery.Web.Tests/WebPageTests.cs) |
 | Reflection (архитектуралық тесттер) | [ArchitectureTests.cs](tests/PizzaDelivery.Tests/ArchitectureTests.cs) |
+
+## Фотолар
+
+Пицца фотолары — Wikimedia Commons, еркін лицензиялар (CC0, CC BY, CC BY-SA). Авторлары мен лицензиялары
+[PizzaPhotos.cs](src/PizzaDelivery.Web/Services/PizzaPhotos.cs) файлында және `/menu` бетінің төменгі жағында көрсетілген.
+Карта: © [OpenStreetMap](https://www.openstreetmap.org/copyright) қатысушылары, [Leaflet](https://leafletjs.com).

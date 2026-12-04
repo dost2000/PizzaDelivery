@@ -17,6 +17,18 @@ internal static class OrderMapper
             Name = order.ZoneSnapshot.Name,
             Fee = order.ZoneSnapshot.Fee,
             FreeDeliveryThreshold = order.ZoneSnapshot.FreeDeliveryThreshold,
+            Route = order.ZoneSnapshot.Route is { } route
+                ? new DeliveryRouteDto
+                {
+                    BranchAddress = route.BranchAddress,
+                    FromLatitude = route.From.Latitude,
+                    FromLongitude = route.From.Longitude,
+                    ToLatitude = route.To.Latitude,
+                    ToLongitude = route.To.Longitude,
+                    DistanceKm = route.DistanceKm,
+                    EstimatedMinutes = route.EstimatedMinutes,
+                }
+                : null,
         },
         Status = order.Status,
         AppliedDiscountCode = order.AppliedDiscountCode,
@@ -47,7 +59,11 @@ internal static class OrderMapper
             dto.CustomerName,
             dto.Phone,
             dto.Address,
-            new ZoneSnapshot(zone.ZoneId, zone.Name, zone.Fee, zone.FreeDeliveryThreshold),
+            new ZoneSnapshot(zone.ZoneId, zone.Name, zone.Fee, zone.FreeDeliveryThreshold,
+                zone.Route is { } r
+                    ? new DeliveryRoute(r.BranchAddress, new GeoPoint(r.FromLatitude, r.FromLongitude),
+                        new GeoPoint(r.ToLatitude, r.ToLongitude), r.DistanceKm, r.EstimatedMinutes)
+                    : null),
             dto.Status,
             dto.AppliedDiscountCode,
             (dto.Lines ?? []).Select(l => OrderLine.Restore(
@@ -93,7 +109,7 @@ internal static class InventoryMapper
 internal static class MenuMapper
 {
     public static MenuDocument ToDto(
-        IEnumerable<MenuItem> items, IEnumerable<Extra> extras, IEnumerable<DeliveryZone> zones) => new()
+        IEnumerable<MenuItem> items, IEnumerable<Extra> extras, IEnumerable<Branch> branches) => new()
     {
         Items = items.Select(i => new MenuItemDto
         {
@@ -112,13 +128,13 @@ internal static class MenuMapper
             Price = e.Price,
             Ingredients = e.Ingredients.ToDictionary(i => i.Key, i => i.Value),
         }).ToList(),
-        Zones = zones.Select(z => new DeliveryZoneDto
+        Branches = branches.Select(b => new BranchDto
         {
-            Id = z.Id,
-            Name = z.Name,
-            Fee = z.Fee,
-            FreeDeliveryThreshold = z.FreeDeliveryThreshold,
-            EstimatedMinutes = z.EstimatedMinutes,
+            Id = b.Id,
+            Name = b.Name,
+            Address = b.Address,
+            Latitude = b.Location.Latitude,
+            Longitude = b.Location.Longitude,
         }).ToList(),
     };
 
@@ -128,6 +144,6 @@ internal static class MenuMapper
 
     public static Extra ToDomain(ExtraDto dto) => new(dto.Id, dto.Name, dto.Price, dto.Ingredients);
 
-    public static DeliveryZone ToDomain(DeliveryZoneDto dto) =>
-        new(dto.Id, dto.Name, dto.Fee, dto.FreeDeliveryThreshold, dto.EstimatedMinutes);
+    public static Branch ToDomain(BranchDto dto) =>
+        new(dto.Id, dto.Name, dto.Address, new GeoPoint(dto.Latitude, dto.Longitude));
 }

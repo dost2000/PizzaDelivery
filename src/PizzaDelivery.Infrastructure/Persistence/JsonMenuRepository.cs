@@ -9,7 +9,7 @@ public sealed class JsonMenuRepository : IMenuRepository
     private readonly string _filePath;
     private readonly List<MenuItem> _items;
     private readonly List<Extra> _extras;
-    private readonly List<DeliveryZone> _zones;
+    private readonly List<Branch> _branches;
     private readonly object _sync = new();
 
     public JsonMenuRepository(string filePath)
@@ -23,15 +23,27 @@ public sealed class JsonMenuRepository : IMenuRepository
             JsonFileStore.Write(filePath, document);
         }
 
+        // menu.json from before branches existed: add the default Almaty branches once.
+        var addBranches = document.Branches is null;
+        if (addBranches)
+        {
+            document.Branches = DefaultMenu.CreateBranches();
+        }
+
         try
         {
             _items = (document.Items ?? []).Select(MenuMapper.ToDomain).ToList();
             _extras = (document.Extras ?? []).Select(MenuMapper.ToDomain).ToList();
-            _zones = (document.Zones ?? []).Select(MenuMapper.ToDomain).ToList();
+            _branches = (document.Branches ?? []).Select(MenuMapper.ToDomain).ToList();
         }
         catch (ArgumentException ex)
         {
             throw new InvalidDataException($"«{filePath}» файлындағы мәзір деректері қате: {ex.Message}", ex);
+        }
+
+        if (addBranches)
+        {
+            Persist();
         }
     }
 
@@ -51,11 +63,11 @@ public sealed class JsonMenuRepository : IMenuRepository
         }
     }
 
-    public IReadOnlyList<DeliveryZone> GetZones()
+    public IReadOnlyList<Branch> GetBranches()
     {
         lock (_sync)
         {
-            return _zones.ToList().AsReadOnly();
+            return _branches.ToList().AsReadOnly();
         }
     }
 
@@ -75,11 +87,11 @@ public sealed class JsonMenuRepository : IMenuRepository
         }
     }
 
-    public DeliveryZone? FindZone(string id)
+    public Branch? FindBranch(string id)
     {
         lock (_sync)
         {
-            return _zones.Find(z => z.Id == id);
+            return _branches.Find(b => b.Id == id);
         }
     }
 
@@ -116,5 +128,5 @@ public sealed class JsonMenuRepository : IMenuRepository
         }
     }
 
-    private void Persist() => JsonFileStore.Write(_filePath, MenuMapper.ToDto(_items, _extras, _zones));
+    private void Persist() => JsonFileStore.Write(_filePath, MenuMapper.ToDto(_items, _extras, _branches));
 }

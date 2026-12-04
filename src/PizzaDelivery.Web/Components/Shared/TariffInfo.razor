@@ -1,0 +1,11 @@
+@* The delivery rules in one sentence, so the operator can explain the price to a customer. *@
+<p class="small text-body-secondary mb-0">
+    <strong>Жеткізу тарифі:</strong> ең жақын филиалдан, @Money(Tariff.BaseFee) + @Money(Tariff.FeePerKm) әр км үшін
+    (@Money(Tariff.FeeStep)-ге дейін жоғары дөңгелектенеді)@(Tariff.FreeDeliveryFrom is { } free ? $", {Money(free)} бастап тегін" : "").
+    Ең көбі @Km(Tariff.MaxDistanceKm). Уақыты: дайындау @Tariff.KitchenMinutes мин + курьер ~@Tariff.CourierSpeedKmh км/сағ.
+    Қашықтық — түзу сызық × @Tariff.RoadFactor (жол бұрылыстары үшін).
+</p>
+
+@code {
+    [Parameter, EditorRequired] public DeliveryTariff Tariff { get; set; } = default!;
+}

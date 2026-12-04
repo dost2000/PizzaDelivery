@@ -25,6 +25,7 @@ internal sealed class AppServices : IDisposable
         Queries = provider.GetRequiredService<OrderQueryService>();
         Reports = provider.GetRequiredService<ReportService>();
         Inventory = provider.GetRequiredService<InventoryService>();
+        Delivery = provider.GetRequiredService<DeliveryService>();
         Numbers = provider.GetRequiredService<OrderNumberGenerator>();
         Clock = provider.GetRequiredService<TimeProvider>();
         DataPath = provider.GetRequiredService<PizzaDeliveryOptions>().DataPath;
@@ -39,6 +40,7 @@ internal sealed class AppServices : IDisposable
     public OrderQueryService Queries { get; }
     public ReportService Reports { get; }
     public InventoryService Inventory { get; }
+    public DeliveryService Delivery { get; }
     public OrderNumberGenerator Numbers { get; }
     public TimeProvider Clock { get; }
     public string DataPath { get; }

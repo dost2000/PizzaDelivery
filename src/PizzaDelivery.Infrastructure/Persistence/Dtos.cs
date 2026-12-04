@@ -9,7 +9,17 @@ internal sealed class MenuDocument
 {
     public List<MenuItemDto> Items { get; set; } = [];
     public List<ExtraDto> Extras { get; set; } = [];
-    public List<DeliveryZoneDto> Zones { get; set; } = [];
+    /// <summary>Null in menu.json files written before branches existed (they had "zones").</summary>
+    public List<BranchDto>? Branches { get; set; }
+}
+
+internal sealed class BranchDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public decimal Latitude { get; set; }
+    public decimal Longitude { get; set; }
 }
 
 internal sealed class MenuItemDto
@@ -47,15 +57,6 @@ internal sealed class IngredientStockDto
     public decimal Stock { get; set; }
 }
 
-internal sealed class DeliveryZoneDto
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public decimal Fee { get; set; }
-    public decimal? FreeDeliveryThreshold { get; set; }
-    public int EstimatedMinutes { get; set; }
-}
-
 internal sealed class OrderDto
 {
     public string Number { get; set; } = string.Empty;
@@ -76,6 +77,18 @@ internal sealed class ZoneSnapshotDto
     public string Name { get; set; } = string.Empty;
     public decimal Fee { get; set; }
     public decimal? FreeDeliveryThreshold { get; set; }
+    public DeliveryRouteDto? Route { get; set; }
+}
+
+internal sealed class DeliveryRouteDto
+{
+    public string BranchAddress { get; set; } = string.Empty;
+    public decimal FromLatitude { get; set; }
+    public decimal FromLongitude { get; set; }
+    public decimal ToLatitude { get; set; }
+    public decimal ToLongitude { get; set; }
+    public decimal DistanceKm { get; set; }
+    public int EstimatedMinutes { get; set; }
 }
 
 internal sealed class OrderLineDto

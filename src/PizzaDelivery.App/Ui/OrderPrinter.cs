@@ -35,7 +35,10 @@ internal static class OrderPrinter
             Row($"Жеңілдік ({code})", price.Discount > 0 ? "−" + Money(price.Discount) : "0 ₸ (шарт орындалмады)");
         }
 
-        Row($"Жеткізу ({order.ZoneSnapshot.Name})",
+        var delivery = order.ZoneSnapshot.Route is { } route
+            ? $"{order.ZoneSnapshot.Name}, {PizzaDelivery.Infrastructure.DisplayFormat.Km(route.DistanceKm)}"
+            : order.ZoneSnapshot.Name;
+        Row($"Жеткізу ({delivery})",
             price.DeliveryFee == 0m && order.Lines.Count > 0 ? "тегін" : Money(price.DeliveryFee));
         Console.WriteLine("  " + new string('─', 42));
         Row("БАРЛЫҒЫ", Money(price.Total));

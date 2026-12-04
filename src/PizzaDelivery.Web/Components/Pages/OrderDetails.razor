@@ -29,12 +29,24 @@ else
                         <dd class="col-7">@_order.Phone</dd>
                         <dt class="col-5">Мекенжай</dt>
                         <dd class="col-7">@_order.AddressSnapshot</dd>
-                        <dt class="col-5">Аймақ</dt>
+                        <dt class="col-5">Филиал</dt>
                         <dd class="col-7">
-                            @_order.ZoneSnapshot.Name, @Money(_order.ZoneSnapshot.Fee)
+                            @_order.ZoneSnapshot.Name
+                            @if (_order.ZoneSnapshot.Route is { } route)
+                            {
+                                <div class="text-body-secondary">@route.BranchAddress</div>
+                            }
+                        </dd>
+                        <dt class="col-5">Жеткізу</dt>
+                        <dd class="col-7">
+                            @Money(_order.ZoneSnapshot.Fee)
                             @if (_order.ZoneSnapshot.FreeDeliveryThreshold is { } t)
                             {
                                 <span class="text-body-secondary">(@Money(t) бастап тегін)</span>
+                            }
+                            @if (_order.ZoneSnapshot.Route is { } r)
+                            {
+                                <div>📏 @Km(r.DistanceKm) · ⏱ ~@r.EstimatedMinutes мин</div>
                             }
                         </dd>
                         <dt class="col-5">Промокод</dt>
@@ -43,12 +55,23 @@ else
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card mb-3">
                 <div class="card-header">Есепшот</div>
                 <div class="card-body">
                     <OrderBill Order="_order" />
                 </div>
             </div>
+
+            @if (_order.ZoneSnapshot.Route is { } deliveryRoute)
+            {
+                <div class="card">
+                    <div class="card-header">Жеткізу маршруты</div>
+                    <div class="card-body">
+                        <DeliveryMap Branches="_branches" ActiveBranchId="@_order.ZoneSnapshot.ZoneId"
+                                     Destination="deliveryRoute.To" Routes="[deliveryRoute]" Height="260px" />
+                    </div>
+                </div>
+            }
         </div>
 
         <div class="col-lg-8">
@@ -131,7 +154,13 @@ else
 
     protected override void OnInitialized() => Feed.Changed += OnFeedChanged;
 
-    protected override void OnParametersSet() => _order = Queries.FindByNumber(Number);
+    private IReadOnlyList<Branch> _branches = [];
+
+    protected override void OnParametersSet()
+    {
+        _order = Queries.FindByNumber(Number);
+        _branches = Menu.GetBranches().Where(b => b.Id == _order?.ZoneSnapshot.ZoneId).ToList();
+    }
 
     private decimal? CurrentPrice(OrderLine line) =>
         Menu.FindMenuItem(line.MenuItemId) is { } item && item.Prices.TryGetValue(line.Size, out var price) ? price : null;

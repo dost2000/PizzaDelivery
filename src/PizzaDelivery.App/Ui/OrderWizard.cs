@@ -1,3 +1,4 @@
+using PizzaDelivery.Infrastructure;
 using PizzaDelivery.Core.Domain;
 using static PizzaDelivery.App.Ui.ConsoleInput;
 using static PizzaDelivery.App.Ui.ConsoleOutput;
@@ -17,12 +18,16 @@ internal sealed class OrderWizard(AppServices services)
         var phone = ReadRequired("Телефон: ");
         var address = ReadRequired("Мекенжай: ");
 
-        var zones = services.Menu.GetZones();
-        if (ReadChoice("Жеткізу аймағы:", zones.Select(MenuView.Describe).ToList()) is not { } zoneIndex)
+        // The console has no map: the delivery point is the centre of the chosen Almaty district.
+        var districts = AlmatyDistricts.All;
+        if (ReadChoice("Алматының қай ауданы?", districts.Select(d => d.Name).ToList()) is not { } districtIndex)
         {
             Info("Тапсырыс жасаудан бас тартылды.");
             return;
         }
+
+        var quote = services.Delivery.Quote(districts[districtIndex].Center);
+        Info($"Жеткізу: {MenuView.Describe(quote)}");
 
         var order = new Order(
             services.Numbers.Next(),
@@ -30,7 +35,7 @@ internal sealed class OrderWizard(AppServices services)
             customer,
             phone,
             address,
-            ZoneSnapshot.From(zones[zoneIndex]));
+            quote.ToSnapshot());
         Success($"{order.Number} тапсырысы ашылды. Позицияларды қосыңыз.");
 
         while (true)

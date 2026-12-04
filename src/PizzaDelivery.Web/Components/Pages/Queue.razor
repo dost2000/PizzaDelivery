@@ -30,7 +30,7 @@ else
                 <th>Нөмір</th>
                 <th>Уақыт</th>
                 <th>Клиент</th>
-                <th>Аймақ</th>
+                <th>Филиал</th>
                 <th class="text-end">Сома</th>
                 <th>Күйі</th>
                 <th>Келесі күй</th>
@@ -44,7 +44,13 @@ else
                     <td><a href="orders/@order.Number">@order.Number</a></td>
                     <td>@order.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
                     <td>@order.CustomerName</td>
-                    <td>@order.ZoneSnapshot.Name</td>
+                    <td>
+                        @order.ZoneSnapshot.Name
+                        @if (order.ZoneSnapshot.Route is { } route)
+                        {
+                            <div class="small text-body-secondary">@Km(route.DistanceKm), ~@route.EstimatedMinutes мин</div>
+                        }
+                    </td>
                     <td class="text-end">@Money(Pricing.Calculate(order).Total)</td>
                     <td><StatusBadge Status="order.Status" /></td>
                     <td>

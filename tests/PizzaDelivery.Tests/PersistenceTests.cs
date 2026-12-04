@@ -25,9 +25,10 @@ public sealed class PersistenceTests : IDisposable
         var orders = new JsonOrderRepository(OrdersPath);
         var pizza = menu.FindMenuItem("margherita")!;
         var cheese = menu.FindExtra("extra-cheese")!;
-        var zone = menu.FindZone("suburbs")!;
+        var delivery = new ZoneSnapshot("sairan", "Сайран", 1500m, null,
+            new DeliveryRoute("Алматы, Төле би көшесі, 286", new GeoPoint(43.244m, 76.858m), new GeoPoint(43.2271m, 76.8501m), 2.6m, 30));
 
-        var order = new Order("P-20261130-0001", Now, "Айгерім", "+77001234567", "Абай 1", ZoneSnapshot.From(zone));
+        var order = new Order("P-20261130-0001", Now, "Айгерім", "+77001234567", "Абай 1", delivery);
         order.AddLine(_cart.CreateLine(pizza, PizzaSize.Medium, [cheese], 2));
         orders.Add(order);
         var priceBefore = _pricing.Calculate(order);
@@ -52,7 +53,7 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(2900m, line.UnitPriceSnapshot);
         Assert.Equal(500m, Assert.Single(line.Extras).Price);
         Assert.Equal(priceBefore, _pricing.Calculate(reloadedOrder));
-        Assert.Equal(8300m, priceBefore.Total); // (2900 + 500) * 2 + 1500 delivery (suburbs, never free)
+        Assert.Equal(8300m, priceBefore.Total); // (2900 + 500) * 2 + 1500 delivery (no free-delivery threshold)
     }
 
     [Fact]
@@ -197,7 +198,7 @@ public sealed class PersistenceTests : IDisposable
             Assert.All(item.AllowedExtraIds, id => Assert.NotNull(menu.FindExtra(id)));
         });
         Assert.InRange(menu.GetExtras().Count, 5, 6);
-        Assert.Equal(3, menu.GetZones().Count);
+        Assert.Equal(4, menu.GetBranches().Count);
 
         var reloaded = new JsonMenuRepository(MenuPath);
         Assert.Equal(menu.GetMenuItems().Select(i => i.Id), reloaded.GetMenuItems().Select(i => i.Id));

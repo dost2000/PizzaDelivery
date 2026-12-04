@@ -1,0 +1,131 @@
+@page "/delivery"
+@inherits OperatorPage
+@implements IDisposable
+@inject IMenuRepository Menu
+@inject OrderQueryService Queries
+@inject DeliveryService Delivery
+@inject StatusFeed Feed
+
+<PageTitle>Жеткізу</PageTitle>
+
+<h1>Жеткізу қызметі — Алматы</h1>
+
+<Alerts Error="@ErrorMessage" />
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Филиалдар мен белсенді тапсырыстар</span>
+                <span class="small fw-normal text-body-secondary">🍕 филиал · 🆕 жаңа · 👨‍🍳 дайындалуда · 🛵 жолда</span>
+            </div>
+            <div class="card-body">
+                <DeliveryMap Branches="_branches" Points="_points" Routes="_routes" Destination="_probe"
+                             ActiveBranchId="@_probeQuote?.Branch.Id" Selectable="true" OnPointSelected="Probe" Height="430px" />
+                <div class="small text-body-secondary mt-2">Картаның кез келген жерін басыңыз — сол нүктеге жеткізу бағасы есептеледі.</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3" id="probe-result">
+            <div class="card-header">Жеткізу бағасын есептеу</div>
+            <div class="card-body">
+                @if (_probeQuote is { } q)
+                {
+                    <div class="mb-2">🍕 <strong>@q.Branch.Name филиалы</strong> жеткізеді</div>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <span class="pz-quote-pill">📏 @Km(q.DistanceKm)</span>
+                        <span class="pz-quote-pill">💸 @Money(q.Fee)</span>
+                        <span class="pz-quote-pill">⏱ ~@q.EstimatedMinutes мин</span>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-body-secondary mb-2">Картадан нүкте таңдаңыз.</p>
+                }
+                <TariffInfo Tariff="Delivery.Tariff" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5">Филиалдар бойынша жүктеме</h2>
+<div class="row g-3">
+    @foreach (var branch in _branches)
+    {
+        var orders = _active.Where(o => o.ZoneSnapshot.ZoneId == branch.Id).ToList();
+        <div class="col-md-6 col-xl-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="fw-semibold">🍕 @branch.Name</div>
+                    <div class="small text-body-secondary mb-2">@branch.Address</div>
+                    <div class="d-flex gap-2 small mb-2">
+                        <span>🆕 @orders.Count(o => o.Status == OrderStatus.New)</span>
+                        <span>👨‍🍳 @orders.Count(o => o.Status == OrderStatus.Preparing)</span>
+                        <span>🛵 @orders.Count(o => o.Status == OrderStatus.OnTheWay)</span>
+                    </div>
+                    @foreach (var order in orders)
+                    {
+                        <div class="small border-top pt-1 mt-1">
+                            <a href="orders/@order.Number">@order.Number</a> <StatusBadge Status="order.Status" />
+                            @if (order.ZoneSnapshot.Route is { } route)
+                            {
+                                <span class="text-body-secondary">@Km(route.DistanceKm), ~@route.EstimatedMinutes мин</span>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Branch> _branches = [];
+    private IReadOnlyList<Order> _active = [];
+    private IReadOnlyList<MapPoint> _points = [];
+    private IReadOnlyList<DeliveryRoute> _routes = [];
+    private GeoPoint? _probe;
+    private DeliveryQuote? _probeQuote;
+
+    protected override void OnInitialized()
+    {
+        _branches = Menu.GetBranches();
+        Load();
+        Feed.Changed += OnFeedChanged;
+    }
+
+    private void Load()
+    {
+        _active = Queries.GetActive().OrderBy(o => o.CreatedAt).ToList();
+        _points = _active
+            .Where(o => o.ZoneSnapshot.Route is not null)
+            .Select(o => new MapPoint(
+                o.ZoneSnapshot.Route!.To,
+                $"{o.Number} — {o.Status.ToKazakh()}",
+                o.Status switch { OrderStatus.Preparing => "👨‍🍳", OrderStatus.OnTheWay => "🛵", _ => "🆕" },
+                $"orders/{o.Number}"))
+            .ToList();
+
+        // Couriers on the way: draw their route from the branch.
+        _routes = _active
+            .Where(o => o.Status == OrderStatus.OnTheWay && o.ZoneSnapshot.Route is not null)
+            .Select(o => o.ZoneSnapshot.Route!)
+            .ToList();
+    }
+
+    private void Probe(GeoPoint point)
+    {
+        _probe = point;
+        _probeQuote = null;
+        Run(() => _probeQuote = Delivery.Quote(point));
+    }
+
+    private void OnFeedChanged() => _ = InvokeAsync(() =>
+    {
+        Load();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Feed.Changed -= OnFeedChanged;
+}

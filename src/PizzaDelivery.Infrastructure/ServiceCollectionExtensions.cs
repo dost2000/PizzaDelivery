@@ -32,6 +32,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInventoryRepository>(
             _ => new JsonInventoryRepository(Path.Combine(directory, "inventory.json")));
 
+        services.TryAddSingleton(DeliveryTariff.Default); // tests may register their own tariff first
+        services.AddSingleton(sp => new DeliveryService(
+            sp.GetRequiredService<IMenuRepository>(),
+            sp.GetRequiredService<DeliveryTariff>()));
         services.AddSingleton<CartService>();
         services.AddSingleton<DiscountService>();
         services.AddSingleton<PricingService>();

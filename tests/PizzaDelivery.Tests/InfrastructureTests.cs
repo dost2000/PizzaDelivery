@@ -33,6 +33,7 @@ public sealed class InfrastructureTests : IDisposable
             typeof(CartService), typeof(DiscountService), typeof(PricingService), typeof(InventoryService),
             typeof(OrderStatusService), typeof(OrderQueryService), typeof(ReportService),
             typeof(OrderNumberGenerator), typeof(OrderAutoSaver), typeof(PizzaDeliveryOptions),
+            typeof(DeliveryService), typeof(DeliveryTariff),
         ];
         foreach (var type in services)
         {
@@ -64,7 +65,7 @@ public sealed class InfrastructureTests : IDisposable
             var menu = provider.GetRequiredService<IMenuRepository>();
             var orders = provider.GetRequiredService<IOrderRepository>();
             var order = new Order(provider.GetRequiredService<OrderNumberGenerator>().Next(), Now, "Айгерім",
-                "+77001234567", "Абай даңғылы, 1", ZoneSnapshot.From(menu.GetZones()[0]));
+                "+77001234567", "Абай даңғылы, 1", provider.GetRequiredService<DeliveryService>().Quote(AlmatyDistricts.All[0].Center).ToSnapshot());
             order.AddLine(provider.GetRequiredService<CartService>()
                 .CreateLine(menu.FindMenuItem("margherita")!, PizzaSize.Medium, [], 1));
             orders.Add(order);

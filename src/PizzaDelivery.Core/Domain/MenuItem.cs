@@ -68,6 +68,21 @@ public sealed class MenuItem
 
     public bool HasSize(PizzaSize size) => _prices.ContainsKey(size);
 
+    /// <summary>
+    /// Weight of one pizza of the given size in grams: sum of the recipe (grams, for Medium) × size factor,
+    /// rounded to 10 g. Null when the size is not sold or the item has no recipe.
+    /// </summary>
+    public int? GetWeightGrams(PizzaSize size)
+    {
+        if (!HasSize(size) || _recipe.Count == 0)
+        {
+            return null;
+        }
+
+        var grams = _recipe.Values.Sum() * size.RecipeFactor();
+        return (int)(Math.Round(grams / 10m, MidpointRounding.AwayFromZero) * 10m);
+    }
+
     /// <summary>Ingredients for one item of the given size: Recipe (Medium) × size factor.</summary>
     public IReadOnlyDictionary<string, decimal> GetIngredients(PizzaSize size)
     {

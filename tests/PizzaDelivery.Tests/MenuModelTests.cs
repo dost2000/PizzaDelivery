@@ -37,23 +37,42 @@ public class MenuModelTests
     }
 
     [Fact]
-    public void Extra_And_Zone_Validate()
+    public void Extra_Branch_And_Snapshot_Validate()
     {
+        var point = new GeoPoint(43.25m, 76.9m);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Extra("x", "X", -1m));
         Assert.Throws<ArgumentException>(() => new Extra("", "X", 1m));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new DeliveryZone("z", "З", -1m, null, 30));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new DeliveryZone("z", "З", 800m, null, 0));
+        Assert.Throws<ArgumentException>(() => new Branch("b", " ", "Алматы", point));
+        Assert.Throws<ArgumentNullException>(() => new Branch("b", "Б", "Алматы", null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ZoneSnapshot("z", "З", 800m, -5m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DeliveryRoute("Алматы", point, point, -1m, 30));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DeliveryRoute("Алматы", point, point, 1m, 0));
     }
 
     [Theory]
     [InlineData(6999, 800)]
     [InlineData(7000, 0)]
-    public void Zone_FreeDeliveryFromThreshold(int subtotal, int expectedFee)
-    {
-        var zone = new DeliveryZone("center", "Орталық", 800m, 7000m, 30);
+    public void Snapshot_FreeDeliveryFromThreshold(int subtotal, int expectedFee) =>
+        Assert.Equal(expectedFee, new ZoneSnapshot("dostyk", "Достық", 800m, 7000m).GetFee(subtotal));
 
-        Assert.Equal(expectedFee, zone.GetFee(subtotal));
-        Assert.Equal(expectedFee, ZoneSnapshot.From(zone).GetFee(subtotal));
+    [Theory]
+    [InlineData(PizzaSize.Small, 340)]  // 480 g × 0.7 = 336 → 340
+    [InlineData(PizzaSize.Medium, 480)] // 250 + 80 + 150
+    [InlineData(PizzaSize.Large, 670)]  // 480 g × 1.4 = 672 → 670
+    public void Weight_IsRecipeTimesSizeFactor_RoundedTo10Grams(PizzaSize size, int expected)
+    {
+        var item = new MenuItem("margherita", "Маргарита", "Пицца",
+            new Dictionary<PizzaSize, decimal> { [PizzaSize.Small] = 1m, [PizzaSize.Medium] = 1m, [PizzaSize.Large] = 1m },
+            recipe: new Dictionary<string, decimal> { ["dough"] = 250m, ["tomato-sauce"] = 80m, ["mozzarella"] = 150m });
+
+        Assert.Equal(expected, item.GetWeightGrams(size));
+    }
+
+    [Fact]
+    public void Weight_IsNull_WithoutRecipeOrSize()
+    {
+        var noRecipe = new MenuItem("cola", "Кола", "Сусын", new Dictionary<PizzaSize, decimal> { [PizzaSize.Medium] = 500m });
+        Assert.Null(noRecipe.GetWeightGrams(PizzaSize.Medium));
+        Assert.Null(noRecipe.GetWeightGrams(PizzaSize.Large));
     }
 }

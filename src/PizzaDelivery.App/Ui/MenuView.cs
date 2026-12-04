@@ -1,3 +1,4 @@
+using PizzaDelivery.Infrastructure;
 using PizzaDelivery.Core.Domain;
 using PizzaDelivery.Core.Services;
 using static PizzaDelivery.App.Ui.ConsoleOutput;
@@ -18,7 +19,7 @@ internal sealed class MenuView(AppServices services)
             {
                 var prices = string.Join("  |  ", item.Prices
                     .OrderBy(p => p.Key)
-                    .Select(p => $"{p.Key.ToKazakh()} {Money(p.Value)}"));
+                    .Select(p => $"{p.Key.ToKazakh()} {Money(p.Value)} ({DisplayFormat.Grams(item.GetWeightGrams(p.Key))})"));
                 var text = $"  {item.Name,-18} {prices}";
 
                 if (!item.IsAvailable)
@@ -45,18 +46,25 @@ internal sealed class MenuView(AppServices services)
         }
 
         Console.WriteLine();
-        Console.WriteLine("Жеткізу аймақтары:");
-        foreach (var zone in services.Menu.GetZones())
+        Console.WriteLine("Филиалдар (жеткізу ең жақын филиалдан):");
+        foreach (var branch in services.Menu.GetBranches())
         {
-            Console.WriteLine($"  {Describe(zone)}");
+            Console.WriteLine($"  {branch.Name,-10} {branch.Address}");
         }
+
+        Console.WriteLine();
+        Console.WriteLine($"Жеткізу: {DescribeTariff(services.Delivery.Tariff)}");
     }
 
-    public static string Describe(DeliveryZone zone)
+    public static string DescribeTariff(DeliveryTariff t)
     {
-        var free = zone.FreeDeliveryThreshold is { } threshold ? $"{Money(threshold)} бастап тегін" : "тегін жеткізу жоқ";
-        return $"{zone.Name} — {Money(zone.Fee)}, {free}, ~{zone.EstimatedMinutes} мин";
+        var free = t.FreeDeliveryFrom is { } threshold ? $", {Money(threshold)} бастап тегін" : string.Empty;
+        return $"{Money(t.BaseFee)} + {Money(t.FeePerKm)}/км{free}, ең көбі {DisplayFormat.Km(t.MaxDistanceKm)}";
     }
+
+    /// <summary>"Сайран филиалы → 4,2 км, 1 150 ₸, ~35 мин".</summary>
+    public static string Describe(DeliveryQuote q) =>
+        $"{q.Branch.Name} филиалы → {DisplayFormat.Km(q.DistanceKm)}, {Money(q.Fee)}, ~{q.EstimatedMinutes} мин";
 
     /// <summary>Menu item id → "⚠ Қолжетімсіз: ірімшік жетпейді" for items that cannot be made even in Small.</summary>
     public static IReadOnlyDictionary<string, string> OutOfStockById(InventoryService inventory) =>

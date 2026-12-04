@@ -36,13 +36,20 @@ internal static class DefaultMenu
             Extra("olives", "Зәйтүн", 350m, "olives", 8m),
             Extra("garlic-sauce", "Сарымсақ тұздығы", 250m, "garlic-sauce", 30m),
         ],
-        Zones =
-        [
-            Zone("center", "Орталық", 800m, 7000m, 30),
-            Zone("north", "Солтүстік аудандар", 1000m, 9000m, 45),
-            Zone("suburbs", "Қала маңы", 1500m, null, 60),
-        ],
+        Branches = CreateBranches(),
     };
+
+    /// <summary>
+    /// Four demo branches spread over Almaty (east-centre, west, south-west, north),
+    /// so every district has a branch within delivery range.
+    /// </summary>
+    public static List<BranchDto> CreateBranches() =>
+    [
+        Branch("dostyk", "Достық", "Алматы, Достық даңғылы, 85", 43.2345m, 76.9575m),
+        Branch("sairan", "Сайран", "Алматы, Төле би көшесі, 286", 43.2440m, 76.8580m),
+        Branch("orbita", "Орбита", "Алматы, Навои көшесі, 208", 43.2000m, 76.8920m),
+        Branch("raiymbek", "Райымбек", "Алматы, Райымбек даңғылы, 221", 43.2725m, 76.9020m),
+    ];
 
     private static MenuItemDto Pizza(
         string id, string name, decimal small, decimal medium, decimal large,
@@ -65,12 +72,12 @@ internal static class DefaultMenu
         Ingredients = new() { [ingredientId] = amount },
     };
 
-    private static DeliveryZoneDto Zone(string id, string name, decimal fee, decimal? freeFrom, int minutes) => new()
+    private static BranchDto Branch(string id, string name, string address, decimal latitude, decimal longitude) => new()
     {
         Id = id,
         Name = name,
-        Fee = fee,
-        FreeDeliveryThreshold = freeFrom,
-        EstimatedMinutes = minutes,
+        Address = address,
+        Latitude = latitude,
+        Longitude = longitude,
     };
 }
