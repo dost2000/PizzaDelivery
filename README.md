@@ -6,6 +6,8 @@
 
 ## Онлайн нұсқа
 
+**Сайт:** https://pizzadelivery-f2g5.onrender.com
+
 Веб нұсқаны Render.com тегін хостингіне бір батырмамен орнатуға болады (`Dockerfile` және `render.yaml` дайын):
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/dost2000/PizzaDelivery)
