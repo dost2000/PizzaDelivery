@@ -4,7 +4,7 @@ using PizzaDelivery.Core.Exceptions;
 namespace PizzaDelivery.Core.Services;
 
 /// <summary>
-/// The only place where an order's status is changed. Knows nothing about stock or storage:
+/// The only place where an order's status is changed. Knows nothing about storage:
 /// extra behaviour is plugged in through <see cref="IStatusTransitionHook"/> (before, can veto)
 /// and the <see cref="StatusChanged"/> event (after).
 /// </summary>

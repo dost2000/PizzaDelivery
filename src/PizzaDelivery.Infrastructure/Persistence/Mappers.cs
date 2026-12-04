@@ -78,34 +78,6 @@ internal static class OrderMapper
     }
 }
 
-internal static class InventoryMapper
-{
-    public static InventoryDocument ToDto(Inventory inventory) => new()
-    {
-        Ingredients = inventory.Ingredients.Select(i => new IngredientStockDto
-        {
-            Id = i.Id,
-            Name = i.Name,
-            Unit = i.Unit,
-            Stock = inventory.GetStock(i.Id),
-        }).ToList(),
-        Reservations = inventory.Reservations.ToDictionary(
-            r => r.Key,
-            r => r.Value.ToDictionary(a => a.Key, a => a.Value)),
-    };
-
-    public static Inventory ToDomain(InventoryDocument dto)
-    {
-        var ingredients = dto.Ingredients ?? [];
-        return new Inventory(
-            ingredients.Select(i => new Ingredient(i.Id, i.Name, i.Unit)),
-            ingredients.ToDictionary(i => i.Id, i => i.Stock),
-            (dto.Reservations ?? new()).ToDictionary(
-                r => r.Key,
-                r => (IReadOnlyDictionary<string, decimal>)(r.Value ?? new())));
-    }
-}
-
 internal static class MenuMapper
 {
     public static MenuDocument ToDto(
@@ -126,7 +98,6 @@ internal static class MenuMapper
             Id = e.Id,
             Name = e.Name,
             Price = e.Price,
-            Ingredients = e.Ingredients.ToDictionary(i => i.Key, i => i.Value),
         }).ToList(),
         Branches = branches.Select(b => new BranchDto
         {
@@ -142,7 +113,7 @@ internal static class MenuMapper
         new(dto.Id, dto.Name, dto.Category, dto.Prices ?? new Dictionary<PizzaSize, decimal>(),
             dto.AllowedExtraIds, dto.Recipe, dto.IsAvailable);
 
-    public static Extra ToDomain(ExtraDto dto) => new(dto.Id, dto.Name, dto.Price, dto.Ingredients);
+    public static Extra ToDomain(ExtraDto dto) => new(dto.Id, dto.Name, dto.Price);
 
     public static Branch ToDomain(BranchDto dto) =>
         new(dto.Id, dto.Name, dto.Address, new GeoPoint(dto.Latitude, dto.Longitude));

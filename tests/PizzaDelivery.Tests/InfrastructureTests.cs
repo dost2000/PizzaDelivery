@@ -29,8 +29,8 @@ public sealed class InfrastructureTests : IDisposable
 
         Type[] services =
         [
-            typeof(IMenuRepository), typeof(IOrderRepository), typeof(IInventoryRepository),
-            typeof(CartService), typeof(DiscountService), typeof(PricingService), typeof(InventoryService),
+            typeof(IMenuRepository), typeof(IOrderRepository),
+            typeof(CartService), typeof(DiscountService), typeof(PricingService),
             typeof(OrderStatusService), typeof(OrderQueryService), typeof(ReportService),
             typeof(OrderNumberGenerator), typeof(OrderAutoSaver), typeof(PizzaDeliveryOptions),
             typeof(DeliveryService), typeof(DeliveryTariff),
@@ -50,7 +50,7 @@ public sealed class InfrastructureTests : IDisposable
         provider.StartPizzaDelivery();
 
         Assert.True(File.Exists(_dir.File("menu.json")));
-        Assert.True(File.Exists(_dir.File("inventory.json")));
+        Assert.False(File.Exists(_dir.File("inventory.json"))); // the stock feature was removed
         Assert.IsType<FixedTimeProvider>(provider.GetRequiredService<TimeProvider>());
         Assert.Equal("P-20261130-0001", provider.GetRequiredService<OrderNumberGenerator>().Next());
     }

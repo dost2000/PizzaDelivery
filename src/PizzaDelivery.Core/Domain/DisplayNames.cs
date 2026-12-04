@@ -20,11 +20,4 @@ public static class DisplayNames
         PizzaSize.Large => "Үлкен",
         _ => size.ToString(),
     };
-
-    public static string ToKazakh(this IngredientUnit unit) => unit switch
-    {
-        IngredientUnit.Gram => "г",
-        IngredientUnit.Piece => "дана",
-        _ => unit.ToString(),
-    };
 }

@@ -10,7 +10,7 @@ public sealed class MenuItem
 
     /// <param name="prices">Price per size; at least one size is required.</param>
     /// <param name="allowedExtraIds">Ids of <see cref="Extra"/> items that may be added to this item.</param>
-    /// <param name="recipe">Ingredient id → amount used for one item (for the future ingredient stock).</param>
+    /// <param name="recipe">Ingredient id → grams in one Medium item; used to calculate the weight of each size.</param>
     public MenuItem(
         string id,
         string name,
@@ -81,13 +81,6 @@ public sealed class MenuItem
 
         var grams = _recipe.Values.Sum() * size.RecipeFactor();
         return (int)(Math.Round(grams / 10m, MidpointRounding.AwayFromZero) * 10m);
-    }
-
-    /// <summary>Ingredients for one item of the given size: Recipe (Medium) × size factor.</summary>
-    public IReadOnlyDictionary<string, decimal> GetIngredients(PizzaSize size)
-    {
-        var factor = size.RecipeFactor();
-        return _recipe.ToDictionary(r => r.Key, r => r.Value * factor, StringComparer.Ordinal).AsReadOnly();
     }
 
     public decimal GetPrice(PizzaSize size) =>

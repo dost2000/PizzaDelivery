@@ -202,22 +202,16 @@ public sealed class WebPageTests : IDisposable
     }
 
     [Fact]
-    public void MenuPage_MarksItemsWithoutStock()
+    public void MenuPage_MarksStopListedItems()
     {
-        // Send to the kitchen as many Small Margheritas as the stock allows: the rest is not enough for one more.
-        var inventoryService = Get<InventoryService>();
-        var inventory = inventoryService.GetInventory();
-        var margherita = Get<IMenuRepository>().FindMenuItem("margherita")!;
-        var perPizza = inventoryService.CalculateRequirement(margherita, PizzaSize.Small, [], 1);
-        var maxPizzas = perPizza.Min(r => (int)(inventory.GetStock(r.Key) / r.Value));
-        var order = SeedOrder(PizzaSize.Small, maxPizzas);
-        Get<OrderStatusService>().ChangeStatus(order, OrderStatus.Preparing); // reserves the stock
+        Get<IMenuRepository>().FindMenuItem("margherita")!.SetAvailability(false);
 
         var cut = _ctx.Render<MenuPage>();
 
         var card = cut.Find(".pz-pizza-card[data-item=margherita]");
-        Assert.Contains("⚠ Қолжетімсіз:", card.TextContent);
-        Assert.Contains("жетпейді", card.TextContent);
+        Assert.Contains("Стоп-лист", card.TextContent);
+        Assert.Contains("pz-sold-out", card.ClassName);
+        Assert.DoesNotContain("Стоп-лист", cut.Find(".pz-pizza-card[data-item=pepperoni]").TextContent);
     }
 
     [Fact]

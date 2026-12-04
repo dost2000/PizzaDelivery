@@ -1,7 +1,7 @@
 # Pizza Delivery — оператор қосымшасы
 
 Пиццерия операторына арналған қосымша: тапсырыс қабылдау, промокод, жеткізу аймағы,
-күйлерді басқару, ингредиент қоры және есептер. Екі нұсқасы бар: **консольдік** және **веб** (Blazor).
+күйлерді басқару, Алматы бойынша жеткізу және есептер. Екі нұсқасы бар: **консольдік** және **веб** (Blazor).
 Екеуі де бір Core-ды және бір `data/` папкасындағы JSON файлдарын қолданады.
 
 ## Онлайн нұсқа
@@ -11,7 +11,7 @@
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/dost2000/PizzaDelivery)
 
 Тегін тарифтің шектеулері: 15 минут ешкім кірмесе, сайт «ұйықтайды», келесі ашылуы ~1 минут алады;
-қайта іске қосылғанда деректер (тапсырыстар, қор) бастапқы күйге оралады.
+қайта іске қосылғанда деректер (тапсырыстар, мәзірдегі өзгерістер) бастапқы күйге оралады.
 
 ## Іске қосу
 
@@ -22,7 +22,7 @@
 
 ```powershell
 dotnet build                                   # жинау
-dotnet test                                    # тесттер (184 + 15 веб тест)
+dotnet test                                    # тесттер (167 + 15 веб тест)
 
 dotnet run --project src/PizzaDelivery.App     # консольдік нұсқа
 dotnet run --project src/PizzaDelivery.Web     # веб нұсқа → http://localhost:5080
@@ -43,12 +43,11 @@ dotnet run --project src/PizzaDelivery.Web     # веб нұсқа → http://lo
 | Файл | Мазмұны | Жоқ болса |
 |---|---|---|
 | `data/menu.json` | пиццалар (3 өлшем), қоспалар, Алматыдағы филиалдар | бастапқы мәзір жасалады: 5 пицца, 6 қоспа, 4 филиал |
-| `data/inventory.json` | ингредиент қалдығы және брондаулар | бастапқы қор жасалады: 18 ингредиент |
 | `data/orders.json` | тапсырыстар, күй тарихы | бірінші тапсырыс расталғанда пайда болады |
 
 Файлдар атомдық түрде жазылады: алдымен `*.tmp` файлына, сосын `File.Move(overwrite: true)`.
 
-**Демо-сценарий** — басты мәзірдегі 10-пункт. Ол уақытша папкада жұмыс істейді (сіздің `data/` өзгермейді)
+**Демо-сценарий** — басты мәзірдегі 8-пункт. Ол уақытша папкада жұмыс істейді (сіздің `data/` өзгермейді)
 және Enter басқан сайын бір қадам көрсетеді: тапсырыс жинау → PIZZA10 және оны қайта қолданудан бас тарту →
 санды 0-ге өзгертуден бас тарту → есепшот → мәзір бағасы өзгергенде тапсырыс бағасы өзгермейтіні →
 New → Preparing → OnTheWay → Delivered → Delivered → Preparing ауысуынан бас тарту → түсім есебі.
@@ -61,14 +60,13 @@ Blazor Web App (.NET 8, Interactive Server, Bootstrap). Әр беттің жоғ
 
 | Бет | Не істейді |
 |---|---|
-| `/menu` | әр пиццаның фотосы, өлшемдері, бағасы мен салмағы (г); қор жетпейтін позицияда «⚠ Қолжетімсіз: … жетпейді», стоп-лист; филиалдар картасы |
+| `/menu` | әр пиццаның фотосы, өлшемдері, бағасы мен салмағы (г); стоп-лист; филиалдар картасы |
 | `/new-order` | клиент, мекенжай, жеткізу нүктесі (аудан немесе картадан басу → ең жақын филиал, км, баға, уақыт) → позиция + өлшем + қоспалар + саны → себет (санды өзгерту, қоспа қосу/алу, жою) → промокод → есепшот → растау |
 | `/queue` | белсенді тапсырыстар; тек рұқсат етілген келесі күй батырмалары; қорғау үшін «Кез келген күйге ауыстыру» dropdown-ы (рұқсатсыз ауысу → қызыл alert) |
 | `/orders/{number}` | құрамы, snapshot бағалары (қазіргі мәзір бағасымен салыстыру), мекенжай, филиал мен маршрут картасы, күй тарихы |
 | `/delivery` | жеткізу қызметі: Алматы картасында филиалдар мен белсенді тапсырыстар, жолдағы курьерлердің маршруты, филиалдар жүктемесі, кез келген нүктеге жеткізу бағасын есептеу |
 | `/search` | нөмір және күн (аралық) бойынша іздеу |
 | `/reports` | танымал тағамдар, жеткізілген тапсырыстар түсімі, күйлер жиынтығы |
-| `/inventory` | ингредиент қоры, брондалған мөлшер, толықтыру |
 | `/menu/edit` | мәзір бағасын өңдеу; осы позициясы бар ескі тапсырыстардың бағасы өзгермейтінін кестеден көруге болады |
 
 Қорғауда көрсетуге ыңғайлы реттілік: `/new-order`-де тапсырыс жасау (сан 0 → қате, PIZZA10 екі рет → қате) →
@@ -80,13 +78,13 @@ Blazor Web App (.NET 8, Interactive Server, Bootstrap). Әр беттің жоғ
 
 ```
 src/PizzaDelivery.Core            домен және сервистер — Console-ға да, JSON-ға да, вебке де тәуелді емес
-  Domain/                         Order, OrderLine, MenuItem, Extra, DeliveryZone, Inventory, snapshot record-тары
+  Domain/                         Order, OrderLine, MenuItem, Extra, Branch, GeoPoint, snapshot record-тары
   Exceptions/                     DomainException және оның тұқымдары
   Discounts/                      IDiscountRule, Percent10Rule, DiscountRuleCatalog
-  Repositories/                   IOrderRepository, IMenuRepository, IInventoryRepository
-  Services/                       Cart, Pricing, Discount, OrderStatus, Inventory, Query, Report, NumberGenerator
+  Repositories/                   IOrderRepository, IMenuRepository
+  Services/                       Cart, Pricing, Discount, OrderStatus, Delivery, Query, Report, NumberGenerator
 src/PizzaDelivery.Infrastructure  екі қосымшаға ортақ
-  Persistence/                    DTO, mapper, Json*Repository, OrderAutoSaver, бастапқы мәзір мен қор
+  Persistence/                    DTO, mapper, Json*Repository, OrderAutoSaver, бастапқы мәзір мен филиалдар
   ServiceCollectionExtensions.cs  services.AddPizzaDelivery(dataPath) — барлық сервис Singleton
   DataDirectory.cs                data/ жолын solution түбіріне қатысты анықтау
   DisplayFormat.cs                «4 500 ₸» форматы, қате мәтіні
@@ -94,7 +92,7 @@ src/PizzaDelivery.App             консольдік UI
   Ui/                             MainMenu, экрандар, ConsoleInput/ConsoleOutput, DemoScenario
   AppServices.cs                  DI контейнерінен алынған сервистер жиыны
 src/PizzaDelivery.Web             Blazor Web App (Interactive Server)
-  Components/Pages/               беттер (Menu, NewOrder, Queue, OrderDetails, Search, Reports, Inventory, MenuEdit)
+  Components/Pages/               беттер (Menu, NewOrder, Queue, Delivery, OrderDetails, Search, Reports, MenuEdit)
   Components/Shared/              StatusFeedPanel, OrderBill, StatusBadge, Alerts
   Components/OperatorPage.cs      DomainException-ді ұстап, alert-ке айналдыратын базалық класс
   Services/StatusFeed.cs          StatusChanged → соңғы өзгерістер тізімі
@@ -113,7 +111,7 @@ flowchart LR
     S --> R["Core / Repositories<br/>(интерфейстер)"]
     P["Infrastructure / Persistence<br/>Json*Repository"] -. іске асырады .-> R
     P --> D
-    H["InventoryStatusHook"] -. IStatusTransitionHook .-> OS["OrderStatusService"]
+    DS["DeliveryService"] --> BR["Branch, GeoPoint<br/>(ең жақын филиал)"]
     OS -- StatusChanged --> AS["OrderAutoSaver"]
     OS -- StatusChanged --> LOG["StatusChangeLog (консоль)"]
     OS -- StatusChanged --> FEED["StatusFeed (веб)"]
@@ -128,7 +126,7 @@ flowchart LR
   `OrderLine`-дың өзгерту әдістері `internal`.
 - **Күйді тек `OrderStatusService` өзгертеді.** `Order.Status` — `private set`, `Order.SetStatus` — `internal`.
   Қосымша мінез-құлық сервиске араластырылмайды:
-  - `IStatusTransitionHook` — ауысудан **бұрын**, оған тыйым сала алады (қор жетпесе — Preparing болмайды);
+  - `IStatusTransitionHook` — ауысудан **бұрын**, оған тыйым сала алады (мысалы, «асхана жабық» → Preparing болмайды);
   - `StatusChanged` оқиғасы — ауысудан **кейін** (автосақтау, лог).
 - **DTO қабаты.** Домен кластарында JSON атрибуттары жоқ. Файлдан оқылған деректер `Order.Restore` /
   `OrderLine.Restore` арқылы барлық тексеруден қайта өтеді.
@@ -158,9 +156,7 @@ flowchart LR
 | Күй ауысулары тек кесте бойынша → `InvalidStatusTransitionException` | `OrderStatusService` | `OrderStatusServiceTests` |
 | Мәзір бағасы өзгерсе, ескі тапсырыс өзгермейді (snapshot) | `CartService`, `OrderLine` | `CartServiceTests`, `PersistenceTests` |
 | Стоп-листтегі позиция, рұқсат етілмеген қоспа, жоқ өлшем қабылданбайды | `CartService`, `MenuItem` | `CartServiceTests` |
-| New → Preparing кезінде қор шегеріледі; жетпесе → `OutOfStockException`, ауысу болмайды | `InventoryService`, `InventoryStatusHook` | `InventoryTests` |
-| Preparing → Cancelled кезінде қор қайтарылады | `InventoryService` | `InventoryTests` |
-| Рецепт өлшемге байланысты: Small ×0.7, Medium ×1, Large ×1.4 | `RecipeScaling` | `InventoryTests` |
+| Өлшем коэффициенті: Small ×0.7, Medium ×1, Large ×1.4 | `RecipeScaling` | `MenuModelTests` |
 | Тапсырыс нөмірі `P-ЖЖЖЖААКК-NNNN`, қайта іске қосылғаннан кейін де қайталанбайды | `OrderNumberGenerator` | `PersistenceTests` |
 
 ## Күй диаграммасы
@@ -174,10 +170,10 @@ stateDiagram-v2
     state "Жойылды (Cancelled)" as Cancelled
 
     [*] --> New: тапсырыс расталды
-    New --> Preparing: бос емес + қор жетеді (қор брондалады)
+    New --> Preparing: тапсырыс бос емес
     New --> Cancelled
     Preparing --> OnTheWay: брондау жабылады
-    Preparing --> Cancelled: қор қайтарылады
+    Preparing --> Cancelled
     OnTheWay --> Delivered
     Delivered --> [*]
     Cancelled --> [*]
@@ -190,9 +186,9 @@ stateDiagram-v2
 | Тақырып | Файл |
 |---|---|
 | Класс, инкапсуляция, `private set`, конструктордағы валидация | [Order.cs](src/PizzaDelivery.Core/Domain/Order.cs), [MenuItem.cs](src/PizzaDelivery.Core/Domain/MenuItem.cs), [Guard.cs](src/PizzaDelivery.Core/Domain/Guard.cs) |
-| `private List<T>` → сыртқа `IReadOnlyList<T>` / `IReadOnlyDictionary` | [Order.cs](src/PizzaDelivery.Core/Domain/Order.cs), [OrderLine.cs](src/PizzaDelivery.Core/Domain/OrderLine.cs), [Inventory.cs](src/PizzaDelivery.Core/Domain/Inventory.cs) |
+| `private List<T>` → сыртқа `IReadOnlyList<T>` / `IReadOnlyDictionary` | [Order.cs](src/PizzaDelivery.Core/Domain/Order.cs), [OrderLine.cs](src/PizzaDelivery.Core/Domain/OrderLine.cs), [MenuItem.cs](src/PizzaDelivery.Core/Domain/MenuItem.cs) |
 | Композиция, агрегат, `internal` + `InternalsVisibleTo` | [Order.cs](src/PizzaDelivery.Core/Domain/Order.cs), [PizzaDelivery.Core.csproj](src/PizzaDelivery.Core/PizzaDelivery.Core.csproj) |
-| `record` (positional, валидацияланатын қасиеттер, теңдік) | [Snapshots.cs](src/PizzaDelivery.Core/Domain/Snapshots.cs), [Ingredient.cs](src/PizzaDelivery.Core/Domain/Ingredient.cs), [PricingService.cs](src/PizzaDelivery.Core/Services/PricingService.cs), [ReportService.cs](src/PizzaDelivery.Core/Services/ReportService.cs) |
+| `record` (positional, валидацияланатын қасиеттер, теңдік) | [Snapshots.cs](src/PizzaDelivery.Core/Domain/Snapshots.cs), [GeoPoint.cs](src/PizzaDelivery.Core/Domain/GeoPoint.cs), [PricingService.cs](src/PizzaDelivery.Core/Services/PricingService.cs), [ReportService.cs](src/PizzaDelivery.Core/Services/ReportService.cs) |
 | `enum` және extension әдістер | [OrderStatus.cs](src/PizzaDelivery.Core/Domain/OrderStatus.cs), [DisplayNames.cs](src/PizzaDelivery.Core/Domain/DisplayNames.cs), [RecipeScaling.cs](src/PizzaDelivery.Core/Domain/RecipeScaling.cs) |
 | Exception иерархиясы | [Exceptions/](src/PizzaDelivery.Core/Exceptions/) |
 | Primary constructors (C# 12) | [DomainException.cs](src/PizzaDelivery.Core/Exceptions/DomainException.cs), [DiscountService.cs](src/PizzaDelivery.Core/Services/DiscountService.cs), [ReportService.cs](src/PizzaDelivery.Core/Services/ReportService.cs) |
@@ -202,9 +198,9 @@ stateDiagram-v2
 | `event` / `EventHandler<T>` / `EventArgs` | [OrderStatusService.cs](src/PizzaDelivery.Core/Services/OrderStatusService.cs), [OrderStatusChangedEventArgs.cs](src/PizzaDelivery.Core/Services/OrderStatusChangedEventArgs.cs), [OrderAutoSaver.cs](src/PizzaDelivery.Infrastructure/Persistence/OrderAutoSaver.cs), [StatusChangeLog.cs](src/PizzaDelivery.App/Ui/StatusChangeLog.cs) |
 | `IDisposable`, `using` | [OrderAutoSaver.cs](src/PizzaDelivery.Infrastructure/Persistence/OrderAutoSaver.cs), [AppServices.cs](src/PizzaDelivery.App/AppServices.cs), [Program.cs](src/PizzaDelivery.App/Program.cs) |
 | LINQ: `GroupBy`, `SelectMany`, `OrderBy`, `Sum`, `Take` | [ReportService.cs](src/PizzaDelivery.Core/Services/ReportService.cs), [OrderQueryService.cs](src/PizzaDelivery.Core/Services/OrderQueryService.cs) |
-| Pattern matching, switch expression, tuple pattern, property pattern | [InventoryStatusHook.cs](src/PizzaDelivery.Core/Services/InventoryStatusHook.cs), [DisplayNames.cs](src/PizzaDelivery.Core/Domain/DisplayNames.cs), [ConsoleOutput.cs](src/PizzaDelivery.App/Ui/ConsoleOutput.cs) |
+| Pattern matching, switch expression, tuple pattern, property pattern | [GeoPoint.cs](src/PizzaDelivery.Core/Domain/GeoPoint.cs), [DisplayNames.cs](src/PizzaDelivery.Core/Domain/DisplayNames.cs), [ConsoleOutput.cs](src/PizzaDelivery.App/Ui/ConsoleOutput.cs) |
 | Generics, `where T : class` | [JsonFileStore.cs](src/PizzaDelivery.Infrastructure/Persistence/JsonFileStore.cs), [DemoScenario.cs](src/PizzaDelivery.App/Ui/DemoScenario.cs) |
-| Nullable reference types, `decimal?` | [Directory.Build.props](Directory.Build.props), [DeliveryZone.cs](src/PizzaDelivery.Core/Domain/DeliveryZone.cs) |
+| Nullable reference types, `decimal?` | [Directory.Build.props](Directory.Build.props), [Snapshots.cs](src/PizzaDelivery.Core/Domain/Snapshots.cs), [DeliveryService.cs](src/PizzaDelivery.Core/Services/DeliveryService.cs) |
 | `System.Text.Json`, `JsonStringEnumConverter`, DTO, атомдық жазу | [JsonFileStore.cs](src/PizzaDelivery.Infrastructure/Persistence/JsonFileStore.cs), [Dtos.cs](src/PizzaDelivery.Infrastructure/Persistence/Dtos.cs), [Mappers.cs](src/PizzaDelivery.Infrastructure/Persistence/Mappers.cs) |
 | `TimeProvider`, `DateOnly`, уақыт белдеулері | [OrderNumberGenerator.cs](src/PizzaDelivery.Core/Services/OrderNumberGenerator.cs), [OrderQueryService.cs](src/PizzaDelivery.Core/Services/OrderQueryService.cs) |
 | Dependency Injection, IServiceCollection extension әдісі, Singleton | [ServiceCollectionExtensions.cs](src/PizzaDelivery.Infrastructure/ServiceCollectionExtensions.cs), [AppServices.cs](src/PizzaDelivery.App/AppServices.cs), [Program.cs (веб)](src/PizzaDelivery.Web/Program.cs) |

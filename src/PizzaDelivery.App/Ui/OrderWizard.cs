@@ -77,11 +77,8 @@ internal sealed class OrderWizard(AppServices services)
     private void AddItem(Order order)
     {
         var items = services.Menu.GetMenuItems();
-        var outOfStock = MenuView.OutOfStockById(services.Inventory);
         var labels = items
-            .Select(i => !i.IsAvailable ? $"{i.Name} [стоп-лист]"
-                : outOfStock.TryGetValue(i.Id, out var warning) ? $"{i.Name}  {warning}"
-                : $"{i.Name} ({i.Category})")
+            .Select(i => !i.IsAvailable ? $"{i.Name} [стоп-лист]" : $"{i.Name} ({i.Category})")
             .ToList();
         if (ReadChoice("Позиция:", labels) is not { } itemIndex)
         {
@@ -116,18 +113,6 @@ internal sealed class OrderWizard(AppServices services)
         }
 
         var quantity = ReadInt("Саны: ", 1, 99);
-
-        // Stock is only reserved when the kitchen starts (New → Preparing); here it is a warning.
-        var shortages = services.Inventory.CheckAvailability(item, sizes[sizeIndex.Value], extras, quantity);
-        if (shortages.Count > 0)
-        {
-            Info($"⚠ Қойма жеткіліксіз: {MenuView.DescribeShortages(shortages)}.");
-            Info("  Мұндай тапсырысты асханаға жіберу мүмкін болмайды, егер қор толықтырылмаса.");
-            if (!ReadYesNo("Бәрібір себетке қосу керек пе? (и/ж): "))
-            {
-                return;
-            }
-        }
 
         var line = services.Cart.CreateLine(item, sizes[sizeIndex.Value], extras, quantity);
         order.AddLine(line);
@@ -246,12 +231,6 @@ internal sealed class OrderWizard(AppServices services)
     {
         order.EnsureCanBeConfirmed();
         ShowBill(order);
-
-        var shortages = services.Inventory.CheckAvailability(order);
-        if (shortages.Count > 0)
-        {
-            Info($"⚠ Бүкіл тапсырысқа қор жетпейді: {MenuView.DescribeShortages(shortages)}.");
-        }
 
         if (!ReadYesNo("Тапсырысты растайсыз ба? (и/ж): "))
         {

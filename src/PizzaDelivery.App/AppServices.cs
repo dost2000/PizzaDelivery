@@ -24,7 +24,6 @@ internal sealed class AppServices : IDisposable
         Status = provider.GetRequiredService<OrderStatusService>();
         Queries = provider.GetRequiredService<OrderQueryService>();
         Reports = provider.GetRequiredService<ReportService>();
-        Inventory = provider.GetRequiredService<InventoryService>();
         Delivery = provider.GetRequiredService<DeliveryService>();
         Numbers = provider.GetRequiredService<OrderNumberGenerator>();
         Clock = provider.GetRequiredService<TimeProvider>();
@@ -39,7 +38,6 @@ internal sealed class AppServices : IDisposable
     public OrderStatusService Status { get; }
     public OrderQueryService Queries { get; }
     public ReportService Reports { get; }
-    public InventoryService Inventory { get; }
     public DeliveryService Delivery { get; }
     public OrderNumberGenerator Numbers { get; }
     public TimeProvider Clock { get; }
@@ -48,8 +46,8 @@ internal sealed class AppServices : IDisposable
     public DateOnly Today => DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
 
     /// <summary>
-    /// Loads menu.json, orders.json and inventory.json from <paramref name="dataDirectory"/>
-    /// (menu and stock are created if missing) and turns on auto-saving of status changes.
+    /// Loads menu.json and orders.json from <paramref name="dataDirectory"/>
+    /// (the menu is created if missing) and turns on auto-saving of status changes.
     /// </summary>
     public static AppServices Create(string dataDirectory)
     {

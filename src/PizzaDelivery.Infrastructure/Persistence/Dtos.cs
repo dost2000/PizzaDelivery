@@ -38,23 +38,6 @@ internal sealed class ExtraDto
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public decimal Price { get; set; }
-    public Dictionary<string, decimal> Ingredients { get; set; } = new();
-}
-
-internal sealed class InventoryDocument
-{
-    public List<IngredientStockDto> Ingredients { get; set; } = [];
-
-    /// <summary>Order number → ingredients taken for it (orders in Preparing).</summary>
-    public Dictionary<string, Dictionary<string, decimal>> Reservations { get; set; } = new();
-}
-
-internal sealed class IngredientStockDto
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public IngredientUnit Unit { get; set; }
-    public decimal Stock { get; set; }
 }
 
 internal sealed class OrderDto

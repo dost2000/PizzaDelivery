@@ -1,13 +1,13 @@
 @page "/"
 @inject OrderQueryService Queries
-@inject InventoryService Inventory
+@inject IMenuRepository Menu
 @inject PizzaDeliveryOptions Options
 
 <PageTitle>Pizza Delivery — оператор</PageTitle>
 
 <section class="pz-hero">
     <h1>Сәлем, оператор!</h1>
-    <p>Тапсырыс қабылдау, кезек, қор және есептер — бәрі бір жерде.</p>
+    <p>Тапсырыс қабылдау, кезек, Алматы бойынша жеткізу және есептер — бәрі бір жерде.</p>
     <span class="pz-hero-pizza" aria-hidden="true">🍕</span>
 </section>
 
@@ -24,9 +24,9 @@
     <div class="col-md-4">
         <div class="card pz-hover h-100">
             <div class="card-body">
-                <div class="text-body-secondary small">Қор жетпейтін позициялар</div>
-                <div class="pz-stat">@_unavailableCount</div>
-                <a href="inventory" class="stretched-link">Қорды көру →</a>
+                <div class="text-body-secondary small">Алматыдағы филиалдар</div>
+                <div class="pz-stat">@_branchCount</div>
+                <a href="delivery" class="stretched-link">Жеткізу картасы →</a>
             </div>
         </div>
     </div>
@@ -46,11 +46,11 @@
 
 @code {
     private int _activeCount;
-    private int _unavailableCount;
+    private int _branchCount;
 
     protected override void OnInitialized()
     {
         _activeCount = Queries.GetActive().Count;
-        _unavailableCount = Inventory.GetUnavailableMenuItems().Count;
+        _branchCount = Menu.GetBranches().Count;
     }
 }

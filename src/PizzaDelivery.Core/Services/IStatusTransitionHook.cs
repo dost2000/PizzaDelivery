@@ -9,7 +9,7 @@ namespace PizzaDelivery.Core.Services;
 /// </summary>
 /// <remarks>
 /// Unlike the StatusChanged event (raised after the change), a hook can veto a transition,
-/// which is what "not enough stock → no Preparing" needs.
+/// e.g. a rule like "the kitchen is closed → no Preparing" (tests use it this way).
 /// </remarks>
 public interface IStatusTransitionHook
 {

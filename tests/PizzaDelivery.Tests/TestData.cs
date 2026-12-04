@@ -132,3 +132,19 @@ internal sealed class InMemoryOrderRepository : IOrderRepository
         _orders[index] = order;
     }
 }
+
+internal sealed class InMemoryMenuRepository : IMenuRepository
+{
+    public List<MenuItem> Items { get; } = [];
+    public List<Extra> Extras { get; } = [];
+    public List<Branch> Branches { get; } = [];
+
+    public IReadOnlyList<MenuItem> GetMenuItems() => Items.AsReadOnly();
+    public IReadOnlyList<Extra> GetExtras() => Extras.AsReadOnly();
+    public IReadOnlyList<Branch> GetBranches() => Branches.AsReadOnly();
+    public MenuItem? FindMenuItem(string id) => Items.Find(i => i.Id == id);
+    public Extra? FindExtra(string id) => Extras.Find(e => e.Id == id);
+    public Branch? FindBranch(string id) => Branches.Find(b => b.Id == id);
+    public void SaveMenuItem(MenuItem item) => Items[Items.FindIndex(i => i.Id == item.Id)] = item;
+    public void SaveExtra(Extra extra) => Extras[Extras.FindIndex(e => e.Id == extra.Id)] = extra;
+}

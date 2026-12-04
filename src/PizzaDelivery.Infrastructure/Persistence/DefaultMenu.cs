@@ -2,7 +2,7 @@ using PizzaDelivery.Core.Domain;
 
 namespace PizzaDelivery.Infrastructure.Persistence;
 
-/// <summary>Menu written to menu.json on first run. Recipe amounts are grams for one Medium pizza.</summary>
+/// <summary>Menu written to menu.json on first run. Recipe amounts are grams for one Medium pizza (they give its weight).</summary>
 internal static class DefaultMenu
 {
     private const string PizzaCategory = "Пицца";
@@ -29,12 +29,12 @@ internal static class DefaultMenu
         ],
         Extras =
         [
-            Extra("extra-cheese", "Қосымша ірімшік", 500m, "mozzarella", 50m),
-            Extra("mushrooms", "Саңырауқұлақ", 400m, "mushroom", 40m),
-            Extra("jalapeno", "Халапеньо", 300m, "jalapeno", 20m),
-            Extra("bacon", "Бекон", 600m, "bacon", 40m),
-            Extra("olives", "Зәйтүн", 350m, "olives", 8m),
-            Extra("garlic-sauce", "Сарымсақ тұздығы", 250m, "garlic-sauce", 30m),
+            Extra("extra-cheese", "Қосымша ірімшік", 500m),
+            Extra("mushrooms", "Саңырауқұлақ", 400m),
+            Extra("jalapeno", "Халапеньо", 300m),
+            Extra("bacon", "Бекон", 600m),
+            Extra("olives", "Зәйтүн", 350m),
+            Extra("garlic-sauce", "Сарымсақ тұздығы", 250m),
         ],
         Branches = CreateBranches(),
     };
@@ -64,12 +64,11 @@ internal static class DefaultMenu
         IsAvailable = true,
     };
 
-    private static ExtraDto Extra(string id, string name, decimal price, string ingredientId, decimal amount) => new()
+    private static ExtraDto Extra(string id, string name, decimal price) => new()
     {
         Id = id,
         Name = name,
         Price = price,
-        Ingredients = new() { [ingredientId] = amount },
     };
 
     private static BranchDto Branch(string id, string name, string address, decimal latitude, decimal longitude) => new()

@@ -13,7 +13,7 @@ public sealed record PizzaDeliveryOptions(string DataPath);
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers repositories (menu.json, orders.json, inventory.json in <paramref name="dataPath"/>)
+    /// Registers repositories (menu.json and orders.json in <paramref name="dataPath"/>)
     /// and all Core services as singletons. The repositories keep one in-memory instance per order,
     /// so every service and every screen must share the same objects.
     /// </summary>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IMenuRepository>(_ => new JsonMenuRepository(Path.Combine(directory, "menu.json")));
         services.AddSingleton<IOrderRepository>(_ => new JsonOrderRepository(Path.Combine(directory, "orders.json")));
-        services.AddSingleton<IInventoryRepository>(
-            _ => new JsonInventoryRepository(Path.Combine(directory, "inventory.json")));
 
         services.TryAddSingleton(DeliveryTariff.Default); // tests may register their own tariff first
         services.AddSingleton(sp => new DeliveryService(
@@ -39,8 +37,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CartService>();
         services.AddSingleton<DiscountService>();
         services.AddSingleton<PricingService>();
-        services.AddSingleton<InventoryService>();
-        services.AddSingleton<IStatusTransitionHook, InventoryStatusHook>();
         services.AddSingleton(sp => new OrderStatusService(
             sp.GetRequiredService<TimeProvider>(),
             sp.GetServices<IStatusTransitionHook>()));
@@ -64,7 +60,7 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(provider);
         provider.GetRequiredService<IMenuRepository>();
-        provider.GetRequiredService<OrderAutoSaver>(); // also creates OrderStatusService, inventory and orders
+        provider.GetRequiredService<OrderAutoSaver>(); // also creates OrderStatusService and loads the orders
         return provider;
     }
 }

@@ -113,7 +113,7 @@ internal sealed class DemoScenario
             s.Status.ChangeStatus(order, status);
         }
 
-        Success($"  Қазіргі күйі: «{order.Status.ToKazakh()}». Preparing кезінде ингредиенттер қордан шегерілді.");
+        Success($"  Қазіргі күйі: «{order.Status.ToKazakh()}».");
         Pause();
 
         // ж) Forbidden transition

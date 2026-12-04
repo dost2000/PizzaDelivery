@@ -5,7 +5,6 @@
 @inject CartService Cart
 @inject DiscountService Discounts
 @inject PricingService Pricing
-@inject InventoryService Inventory
 @inject OrderNumberGenerator Numbers
 @inject TimeProvider Clock
 @inject DeliveryService Delivery
@@ -264,14 +263,6 @@ else
                 </div>
             </div>
 
-            @if (order.Lines.Count > 0 && StockShortages(order) is { Count: > 0 } shortages)
-            {
-                <div class="alert alert-warning small">
-                    ⚠ Бүкіл тапсырысқа қор жетпейді: @string.Join(", ", shortages.Select(s => s.Describe())).
-                    Тапсырысты қабылдауға болады, бірақ қор толықтырылмаса, оны дайындауға жіберу мүмкін болмайды.
-                </div>
-            }
-
             <div class="d-flex gap-2">
                 <button class="btn btn-success" @onclick="Confirm">Растау</button>
                 <button class="btn btn-outline-secondary" @onclick="Discard">Бас тарту</button>
@@ -283,7 +274,6 @@ else
 @code {
     private IReadOnlyList<Branch> _branches = [];
     private IReadOnlyList<MenuItem> _items = [];
-    private IReadOnlyDictionary<string, UnavailableMenuItem> _outOfStock = new Dictionary<string, UnavailableMenuItem>();
 
     // Customer form
     private string _customer = "";
@@ -324,14 +314,12 @@ else
     private void LoadMenu()
     {
         _items = Menu.GetMenuItems();
-        _outOfStock = Inventory.GetUnavailableMenuItems().ToDictionary(u => u.Item.Id);
         _itemId ??= _items.FirstOrDefault()?.Id;
         OnItemChanged();
     }
 
     private string ItemLabel(MenuItem item) =>
         !item.IsAvailable ? $"{item.Name} [стоп-лист]"
-        : _outOfStock.TryGetValue(item.Id, out var u) ? $"{item.Name}  ⚠ Қолжетімсіз: {string.Join(", ", u.Shortages.Select(s => s.Name))} жетпейді"
         : $"{item.Name} ({item.Category})";
 
     private void OnItemChanged()
@@ -363,7 +351,6 @@ else
             ? AllowedExtras(item).Where(e => !line.HasExtra(e.Id)).ToList()
             : [];
 
-    private IReadOnlyList<IngredientShortage> StockShortages(Order order) => Inventory.CheckAvailability(order);
 
     private void OnDistrictChanged()
     {
@@ -418,15 +405,9 @@ else
 
             // The service validates everything: stop-list, size, extras, quantity > 0.
             var line = Cart.CreateLine(item, _size, extras, _quantity);
-            var shortages = Inventory.CheckAvailability(item, _size, extras, _quantity);
             order.AddLine(line);
 
             SuccessMessage = $"{line.ItemNameSnapshot} ({line.Size.ToKazakh()}) × {line.Quantity} қосылды.";
-            if (shortages.Count > 0)
-            {
-                WarningMessage = $"Қойма жеткіліксіз: {string.Join(", ", shortages.Select(s => s.Describe()))}. " +
-                                 "Қор толықтырылмаса, тапсырысты дайындауға жіберу мүмкін болмайды.";
-            }
         });
     }
 
@@ -535,7 +516,6 @@ else
             return;
         }
 
-        var shortages = Inventory.CheckAvailability(saved);
         _confirmedNumber = saved.Number;
         _order = null;
         _quantityEdits.Clear();
@@ -545,11 +525,6 @@ else
         LoadMenu();
 
         SuccessMessage = $"{saved.Number} тапсырысы қабылданып, кезекке қойылды. Сомасы: {Money(Pricing.Calculate(saved).Total)}.";
-        if (shortages.Count > 0)
-        {
-            WarningMessage = $"Қор жетпейді: {string.Join(", ", shortages.Select(s => s.Describe()))}. " +
-                             "Дайындауға жібермес бұрын қорды толықтырыңыз.";
-        }
     }
 
     /// <summary>Same contents and snapshots under a fresh number.</summary>

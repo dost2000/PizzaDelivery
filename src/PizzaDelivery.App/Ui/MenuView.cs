@@ -10,7 +10,6 @@ internal sealed class MenuView(AppServices services)
     public void Show()
     {
         Header("Мәзір");
-        var outOfStock = OutOfStockById(services.Inventory);
 
         foreach (var category in services.Menu.GetMenuItems().GroupBy(i => i.Category))
         {
@@ -25,11 +24,6 @@ internal sealed class MenuView(AppServices services)
                 if (!item.IsAvailable)
                 {
                     Muted(text + "  [стоп-лист]");
-                }
-                else if (outOfStock.TryGetValue(item.Id, out var warning))
-                {
-                    Muted(text);
-                    Info("     " + warning);
                 }
                 else
                 {
@@ -65,13 +59,4 @@ internal sealed class MenuView(AppServices services)
     /// <summary>"Сайран филиалы → 4,2 км, 1 150 ₸, ~35 мин".</summary>
     public static string Describe(DeliveryQuote q) =>
         $"{q.Branch.Name} филиалы → {DisplayFormat.Km(q.DistanceKm)}, {Money(q.Fee)}, ~{q.EstimatedMinutes} мин";
-
-    /// <summary>Menu item id → "⚠ Қолжетімсіз: ірімшік жетпейді" for items that cannot be made even in Small.</summary>
-    public static IReadOnlyDictionary<string, string> OutOfStockById(InventoryService inventory) =>
-        inventory.GetUnavailableMenuItems().ToDictionary(
-            u => u.Item.Id,
-            u => $"⚠ Қолжетімсіз: {string.Join(", ", u.Shortages.Select(s => s.Name))} жетпейді").AsReadOnly();
-
-    public static string DescribeShortages(IEnumerable<IngredientShortage> shortages) =>
-        string.Join(", ", shortages.Select(s => s.Describe()));
 }
